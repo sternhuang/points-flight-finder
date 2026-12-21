@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -77,4 +78,12 @@ test("calculates points and cents-per-point accurately", () => {
 
   const noCash = calculateQuoteMetrics({ miles: 25000, taxesUsd: 50, cashPriceUsd: 0 });
   assert.equal(noCash.centsPerPoint, null);
+});
+
+test("full airports.json dataset loads and ranks exact IATA match first", () => {
+  const rows = JSON.parse(fs.readFileSync(new URL("./airports.json", import.meta.url), "utf8"));
+  assert.ok(rows.length > 4000);
+  const fullAirports = rows.map(([code, city, region, name]) => ({ code, city, region, name }));
+  const groups = getPlaceSuggestions("ege", fullAirports);
+  assert.equal(groups[0].airports[0].code, "EGE");
 });

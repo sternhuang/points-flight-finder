@@ -24,29 +24,45 @@ export function resolvePrimaryAirportCode(value = "", airports = AIRPORTS) {
 
 /**
  * Groups matching airports by city for the Material autocomplete dropdown.
+ * Prioritizes exact IATA code match, then prefix matches, capped to 12 city groups.
  */
 export function getPlaceSuggestions(query = "", airports = AIRPORTS) {
   const q = query.trim().toLowerCase();
-  const filtered = q
-    ? airports.filter(
-        (a) =>
-          a.city.toLowerCase().includes(q) ||
-          a.code.toLowerCase().includes(q) ||
-          a.name.toLowerCase().includes(q) ||
-          a.region.toLowerCase().includes(q)
-      )
-    : airports.slice(0, 12);
+  let ranked;
+
+  if (!q) {
+    ranked = airports.slice(0, 15);
+  } else {
+    const exactCode = [];
+    const prefix = [];
+    const contains = [];
+
+    for (const a of airports) {
+      const code = a.code.toLowerCase();
+      const city = a.city.toLowerCase();
+      const name = a.name.toLowerCase();
+      const region = a.region.toLowerCase();
+
+      if (code === q) exactCode.push(a);
+      else if (code.startsWith(q) || city.startsWith(q)) prefix.push(a);
+      else if (city.includes(q) || name.includes(q) || region.includes(q)) contains.push(a);
+    }
+
+    ranked = [...exactCode, ...prefix, ...contains];
+  }
 
   const byCity = new Map();
-  for (const airport of filtered) {
-    if (!byCity.has(airport.city)) {
-      byCity.set(airport.city, {
+  for (const airport of ranked) {
+    const key = `${airport.city}|${airport.region}`;
+    if (!byCity.has(key)) {
+      if (byCity.size >= 12) break;
+      byCity.set(key, {
         city: airport.city,
         region: airport.region,
         airports: [],
       });
     }
-    byCity.get(airport.city).airports.push(airport);
+    byCity.get(key).airports.push(airport);
   }
 
   return [...byCity.values()];
@@ -55,9 +71,12 @@ export function getPlaceSuggestions(query = "", airports = AIRPORTS) {
 /**
  * Builds a Google Flights URL for quick cash fare comparison.
  */
-export function buildGoogleFlightsUrl({ origin, destination, date, returnDate, tripType, cabin }) {
-  const o = resolvePrimaryAirportCode(origin);
-  const d = resolvePrimaryAirportCode(destination);
+export function buildGoogleFlightsUrl(
+  { origin, destination, date, returnDate, tripType, cabin },
+  airports = AIRPORTS
+) {
+  const o = resolvePrimaryAirportCode(origin, airports);
+  const d = resolvePrimaryAirportCode(destination, airports);
   if (!o || !d) return "https://www.google.com/travel/flights";
   let q = `Flights to ${d} from ${o}`;
   if (date) q += ` on ${date}`;
@@ -81,10 +100,11 @@ export function buildProgramLinks(
     alliance = "all",
     cards = [],
   } = {},
-  programs = AIRLINE_PROGRAMS
+  programs = AIRLINE_PROGRAMS,
+  airports = AIRPORTS
 ) {
-  const o = resolvePrimaryAirportCode(origin);
-  const d = resolvePrimaryAirportCode(destination);
+  const o = resolvePrimaryAirportCode(origin, airports);
+  const d = resolvePrimaryAirportCode(destination, airports);
   const allowedCards = cards.length > 0 ? new Set(cards) : new Set(Object.keys(CARD_PROGRAMS));
   const pax = Math.max(1, Number(passengers) || 1);
   const hasRoute = Boolean(o && d && date);

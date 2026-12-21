@@ -1,4 +1,4 @@
-import { CARD_PROGRAMS } from "./data.js";
+import { AIRLINE_PROGRAMS, AIRPORTS, CARD_PROGRAMS } from "./data.js";
 import {
   buildGoogleFlightsUrl,
   buildProgramLinks,
@@ -24,6 +24,18 @@ const resultsEl = document.getElementById("results");
 const selectedCards = new Set(Object.keys(CARD_PROGRAMS));
 const quotes = new Map(); // programId -> { miles, taxesUsd, status, tabId }
 let extensionConnected = false;
+let allAirports = AIRPORTS;
+
+async function loadFullAirports() {
+  try {
+    const res = await fetch("./airports.json");
+    if (!res.ok) return;
+    const rows = await res.json();
+    allAirports = rows.map(([code, city, region, name]) => ({ code, city, region, name }));
+  } catch {
+    // Keep built-in fallback list from data.js
+  }
+}
 
 const PIN_SVG = `<svg class="suggestion-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>`;
 const PLANE_SVG = `<svg class="suggestion-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>`;
@@ -50,7 +62,7 @@ function setupPlaceAutocomplete(inputId, menuId) {
   let activeIndex = -1;
 
   function renderMenu() {
-    const groups = getPlaceSuggestions(input.value);
+    const groups = getPlaceSuggestions(input.value, allAirports);
     activeIndex = -1;
 
     if (groups.length === 0) {
@@ -180,7 +192,7 @@ function syncExtensionBadge() {
 function renderPrograms() {
   dateGroupEl.classList.toggle("oneway", tripTypeEl.value === "oneway");
   const params = getSearchParams();
-  gflightsLinkEl.href = buildGoogleFlightsUrl(params);
+  gflightsLinkEl.href = buildGoogleFlightsUrl(params, allAirports);
 
   if (selectedCards.size === 0) {
     resultsTitleEl.textContent = "0 transfer partners";
@@ -189,7 +201,7 @@ function renderPrograms() {
     return;
   }
 
-  const programs = buildProgramLinks(params);
+  const programs = buildProgramLinks(params, AIRLINE_PROGRAMS, allAirports);
   const cashPrice = Number(cashPriceEl.value) || 0;
 
   // Sort programs with entered/scraped quotes (lowest points) to the top
@@ -286,7 +298,7 @@ function renderProgramRow(prog, cashPrice) {
 
 function launchAllPartners() {
   const params = getSearchParams();
-  const programs = buildProgramLinks(params);
+  const programs = buildProgramLinks(params, AIRLINE_PROGRAMS, allAirports);
   if (programs.length === 0) return;
 
   if (extensionConnected) {
@@ -382,6 +394,7 @@ clearQuotesBtn.addEventListener("click", () => {
 });
 
 initControls();
+loadFullAirports();
 syncExtensionBadge();
 renderPrograms();
 // Ping extension in case bridge loaded before app.js

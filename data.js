@@ -24,7 +24,7 @@ export const CARD_PROGRAMS = {
 
 export const AIRPORTS = [
   { code: "JFK", city: "New York", region: "New York, USA", name: "John F. Kennedy International Airport" },
-  { code: "EWR", city: "New York", region: "New Jersey, USA", name: "Newark Liberty International Airport" },
+  { code: "EWR", city: "New York", region: "New York, USA", name: "Newark Liberty International Airport" },
   { code: "LGA", city: "New York", region: "New York, USA", name: "LaGuardia Airport" },
   { code: "BOS", city: "Boston", region: "Massachusetts, USA", name: "Boston Logan International Airport" },
   { code: "IAD", city: "Washington, D.C.", region: "Virginia, USA", name: "Dulles International Airport" },
