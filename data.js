@@ -6,33 +6,33 @@ export const CARD_PROGRAMS = {
     id: "chase",
     name: "Chase Ultimate Rewards",
     shortName: "Chase",
-    color: "#1a73e8",
+    color: "#4d90fe",
   },
   capitalone: {
     id: "capitalone",
     name: "Capital One Miles",
     shortName: "Capital One",
-    color: "#d93025",
+    color: "#f28b82",
   },
   bilt: {
     id: "bilt",
     name: "Bilt Rewards",
     shortName: "Bilt",
-    color: "#202124",
+    color: "#bdc1c6",
   },
 };
 
 export const AIRPORTS = [
-  { code: "JFK", city: "New York", name: "John F. Kennedy Intl" },
-  { code: "EWR", city: "Newark", name: "Newark Liberty Intl" },
-  { code: "SFO", city: "San Francisco", name: "San Francisco Intl" },
-  { code: "LAX", city: "Los Angeles", name: "Los Angeles Intl" },
-  { code: "ORD", city: "Chicago", name: "O'Hare Intl" },
-  { code: "CDG", city: "Paris", name: "Charles de Gaulle" },
-  { code: "LHR", city: "London", name: "Heathrow" },
-  { code: "FRA", city: "Frankfurt", name: "Frankfurt Airport" },
-  { code: "NRT", city: "Tokyo", name: "Narita Intl" },
-  { code: "HND", city: "Tokyo", name: "Haneda" },
+  { code: "JFK", city: "New York", region: "City in New York State", name: "John F. Kennedy International Airport", distance: "12 mi to downtown" },
+  { code: "EWR", city: "New York", region: "City in New York State", name: "Newark Liberty International Airport", distance: "9 mi to downtown" },
+  { code: "SFO", city: "San Francisco", region: "City in California", name: "San Francisco International Airport", distance: "11 mi to downtown" },
+  { code: "LAX", city: "Los Angeles", region: "City in California", name: "Los Angeles International Airport", distance: "10 mi to downtown" },
+  { code: "ORD", city: "Chicago", region: "City in Illinois", name: "O'Hare International Airport", distance: "14 mi to downtown" },
+  { code: "CDG", city: "Paris", region: "Capital of France", name: "Paris Charles de Gaulle Airport", distance: "14 mi to downtown" },
+  { code: "LHR", city: "London", region: "Capital of the United Kingdom", name: "London Heathrow Airport", distance: "15 mi to downtown" },
+  { code: "FRA", city: "Frankfurt", region: "City in Germany", name: "Frankfurt Airport", distance: "7 mi to downtown" },
+  { code: "NRT", city: "Tokyo", region: "Capital of Japan", name: "Narita International Airport", distance: "37 mi to downtown" },
+  { code: "HND", city: "Tokyo", region: "Capital of Japan", name: "Tokyo Haneda Airport", distance: "9 mi to downtown" },
 ];
 
 // ratio = airline miles received per 1 credit card point

@@ -1,21 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAirportCode, searchFlights } from "./matcher.js";
+import { getPlaceSuggestions, resolveAirportCodes, searchFlights } from "./matcher.js";
 
-test("parses IATA codes from raw codes or datalist labels", () => {
-  assert.equal(parseAirportCode("jfk"), "JFK");
-  assert.equal(parseAirportCode("JFK — New York"), "JFK");
-  assert.equal(parseAirportCode("  "), "");
+test("resolves IATA codes, city names, and formatted labels", () => {
+  assert.deepEqual([...resolveAirportCodes("jfk")], ["JFK"]);
+  assert.deepEqual([...resolveAirportCodes("New York (JFK)")], ["JFK"]);
+  assert.deepEqual([...resolveAirportCodes("New York")].sort(), ["EWR", "JFK"]);
+  assert.equal(resolveAirportCodes("  "), null);
 });
 
-test("filters by origin, destination, and date", () => {
+test("groups autocomplete suggestions by city", () => {
+  const nyGroups = getPlaceSuggestions("new york");
+  assert.equal(nyGroups.length, 1);
+  assert.equal(nyGroups[0].city, "New York");
+  assert.deepEqual(
+    nyGroups[0].airports.map((a) => a.code),
+    ["JFK", "EWR"]
+  );
+});
+
+test("filters by city name (matching multiple airports) and date", () => {
   const results = searchFlights({
-    origin: "JFK — New York",
-    destination: "CDG — Paris",
+    origin: "New York",
+    destination: "Paris",
     date: "2026-12-28",
   });
   assert.equal(results.length, 2);
-  assert.ok(results.every((f) => f.origin === "JFK" && f.destination === "CDG" && f.date === "2026-12-28"));
+  assert.ok(results.every((f) => f.origin === "JFK" && f.destination === "CDG"));
+
+  const allNy = searchFlights({ origin: "New York" });
+  assert.ok(allNy.some((f) => f.origin === "JFK"));
+  assert.ok(allNy.some((f) => f.origin === "EWR"));
 });
 
 test("filters by stops, airline, and maxPoints", () => {

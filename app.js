@@ -1,10 +1,9 @@
-import { AIRPORTS, CARD_PROGRAMS, SAMPLE_FLIGHTS } from "./data.js";
-import { searchFlights } from "./matcher.js";
+import { CARD_PROGRAMS, SAMPLE_FLIGHTS } from "./data.js";
+import { getPlaceSuggestions, searchFlights } from "./matcher.js";
 
 const form = document.getElementById("search-form");
 const swapBtn = document.getElementById("swap-btn");
 const resetBtn = document.getElementById("reset-btn");
-const airportListEl = document.getElementById("airport-list");
 const cardPillsEl = document.getElementById("card-pills");
 const stopsEl = document.getElementById("stops");
 const airlineEl = document.getElementById("airline");
@@ -17,14 +16,116 @@ const resultsEl = document.getElementById("results");
 const selectedCards = new Set(Object.keys(CARD_PROGRAMS));
 const expandedIds = new Set();
 
+const PIN_SVG = `<svg class="suggestion-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>`;
+const PLANE_SVG = `<svg class="suggestion-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>`;
+
 function esc(str) {
-  return String(str).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  return String(str).replace(
+    /[&<>"']/g,
+    (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch])
+  );
+}
+
+function setupPlaceAutocomplete(inputId, menuId) {
+  const input = document.getElementById(inputId);
+  const menu = document.getElementById(menuId);
+  let activeIndex = -1;
+
+  function renderMenu() {
+    const groups = getPlaceSuggestions(input.value);
+    activeIndex = -1;
+
+    if (groups.length === 0) {
+      menu.innerHTML = `<div class="suggestion-item" style="cursor:default;color:var(--muted)">No matching cities or airports</div>`;
+      menu.classList.add("open");
+      input.setAttribute("aria-expanded", "true");
+      return;
+    }
+
+    menu.innerHTML = groups
+      .map(
+        (group) => `
+        <button type="button" class="suggestion-item" role="option" data-value="${esc(group.city)}">
+          ${PIN_SVG}
+          <div>
+            <div class="suggestion-title">${esc(group.city)}</div>
+            <div class="suggestion-sub">${esc(group.region)}</div>
+          </div>
+        </button>
+        ${group.airports
+          .map(
+            (a) => `
+          <button type="button" class="suggestion-item airport-item" role="option" data-value="${esc(a.city)} (${a.code})">
+            ${PLANE_SVG}
+            <div>
+              <div class="suggestion-title">${esc(a.name)} <span class="iata-tag">${a.code}</span></div>
+              <div class="suggestion-sub">${esc(a.distance)}</div>
+            </div>
+          </button>`
+          )
+          .join("")}`
+      )
+      .join("");
+
+    menu.querySelectorAll("button.suggestion-item").forEach((btn) => {
+      btn.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        selectValue(btn.dataset.value);
+      });
+    });
+
+    menu.classList.add("open");
+    input.setAttribute("aria-expanded", "true");
+  }
+
+  function closeMenu() {
+    menu.classList.remove("open");
+    input.setAttribute("aria-expanded", "false");
+    activeIndex = -1;
+  }
+
+  function selectValue(val) {
+    input.value = val;
+    closeMenu();
+    renderResults();
+  }
+
+  input.addEventListener("focus", renderMenu);
+  input.addEventListener("input", () => {
+    renderMenu();
+    renderResults();
+  });
+  input.addEventListener("blur", closeMenu);
+
+  input.addEventListener("keydown", (e) => {
+    const items = [...menu.querySelectorAll("button.suggestion-item")];
+    if (!menu.classList.contains("open") || items.length === 0) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      activeIndex = (activeIndex + 1) % items.length;
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      activeIndex = (activeIndex - 1 + items.length) % items.length;
+    } else if (e.key === "Enter" && activeIndex >= 0) {
+      e.preventDefault();
+      selectValue(items[activeIndex].dataset.value);
+      return;
+    } else if (e.key === "Escape") {
+      closeMenu();
+      return;
+    } else {
+      return;
+    }
+
+    items.forEach((el, i) => el.classList.toggle("active", i === activeIndex));
+    items[activeIndex]?.scrollIntoView({ block: "nearest" });
+  });
 }
 
 function initControls() {
-  airportListEl.innerHTML = AIRPORTS.map(
-    (a) => `<option value="${a.code} — ${esc(a.city)}">${esc(a.name)}</option>`
-  ).join("");
+  setupPlaceAutocomplete("origin", "origin-menu");
+  setupPlaceAutocomplete("destination", "destination-menu");
 
   const airlines = [...new Set(SAMPLE_FLIGHTS.map((f) => f.airline))].sort();
   for (const name of airlines) {
@@ -56,7 +157,7 @@ function initControls() {
 
 function renderResults() {
   if (selectedCards.size === 0) {
-    resultsTitleEl.textContent = "0 flights";
+    resultsTitleEl.textContent = "0 departing flights";
     resultsSubtitleEl.textContent = "Select at least one credit card points program above.";
     resultsEl.innerHTML = `<div class="empty-state">No points programs selected.</div>`;
     return;
@@ -77,7 +178,7 @@ function renderResults() {
   });
 
   resultsTitleEl.textContent = `${flights.length} departing flight${flights.length === 1 ? "" : "s"}`;
-  resultsSubtitleEl.textContent = `Showing lowest transfer cost for ${passengers} passenger${passengers > 1 ? "s" : ""}. Click a flight for step-by-step booking options.`;
+  resultsSubtitleEl.textContent = `Lowest point transfers for ${passengers} passenger${passengers > 1 ? "s" : ""}. Click a row to view transfer steps.`;
 
   if (flights.length === 0) {
     resultsEl.innerHTML = `<div class="empty-state">No matching flights found. Try clearing your date or filter pills.</div>`;

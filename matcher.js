@@ -1,13 +1,58 @@
-import { AIRLINE_PROGRAMS, CARD_PROGRAMS, SAMPLE_FLIGHTS } from "./data.js";
+import { AIRLINE_PROGRAMS, AIRPORTS, CARD_PROGRAMS, SAMPLE_FLIGHTS } from "./data.js";
 
 /**
- * Extracts a 3-letter IATA code from inputs like "JFK" or "JFK — New York".
+ * Resolves an input like "JFK", "New York", or "John F. Kennedy (JFK)" into matching IATA codes.
+ * Returns null if the input is empty (meaning no filter).
  */
-export function parseAirportCode(value = "") {
-  const trimmed = value.trim().toUpperCase();
-  if (!trimmed) return "";
-  const match = trimmed.match(/^([A-Z]{3})\b/);
-  return match ? match[1] : trimmed;
+export function resolveAirportCodes(value = "", airports = AIRPORTS) {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  const upper = trimmed.toUpperCase();
+  const codeMatch = upper.match(/\(([A-Z]{3})\)$/) || upper.match(/^([A-Z]{3})$/);
+  if (codeMatch) return new Set([codeMatch[1]]);
+
+  const lower = trimmed.toLowerCase();
+  const matched = airports
+    .filter(
+      (a) =>
+        a.city.toLowerCase().includes(lower) ||
+        a.name.toLowerCase().includes(lower) ||
+        a.code.toLowerCase().includes(lower)
+    )
+    .map((a) => a.code);
+
+  return new Set(matched.length > 0 ? matched : [upper]);
+}
+
+/**
+ * Groups matching airports by city for the Google Flights-style autocomplete dropdown.
+ */
+export function getPlaceSuggestions(query = "", airports = AIRPORTS) {
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? airports.filter(
+        (a) =>
+          a.city.toLowerCase().includes(q) ||
+          a.code.toLowerCase().includes(q) ||
+          a.name.toLowerCase().includes(q) ||
+          a.region.toLowerCase().includes(q)
+      )
+    : airports;
+
+  const byCity = new Map();
+  for (const airport of filtered) {
+    if (!byCity.has(airport.city)) {
+      byCity.set(airport.city, {
+        city: airport.city,
+        region: airport.region,
+        airports: [],
+      });
+    }
+    byCity.get(airport.city).airports.push(airport);
+  }
+
+  return [...byCity.values()];
 }
 
 /**
@@ -28,8 +73,8 @@ export function searchFlights(
   } = {},
   flights = SAMPLE_FLIGHTS
 ) {
-  const normOrigin = parseAirportCode(origin);
-  const normDest = parseAirportCode(destination);
+  const originCodes = resolveAirportCodes(origin);
+  const destCodes = resolveAirportCodes(destination);
   const normDate = date.trim();
   const pax = Math.max(1, Number(passengers) || 1);
   const maxPts = Number(maxPoints) || 0;
@@ -37,8 +82,8 @@ export function searchFlights(
 
   const results = flights
     .filter((f) => {
-      if (normOrigin && f.origin !== normOrigin) return false;
-      if (normDest && f.destination !== normDest) return false;
+      if (originCodes && !originCodes.has(f.origin)) return false;
+      if (destCodes && !destCodes.has(f.destination)) return false;
       if (normDate && f.date !== normDate) return false;
       if (cabin !== "all" && f.cabin.toLowerCase() !== cabin.toLowerCase()) return false;
       if (airline !== "all" && f.airline !== airline) return false;
