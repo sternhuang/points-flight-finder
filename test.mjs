@@ -1,37 +1,50 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { searchFlights } from "./matcher.js";
+import { parseAirportCode, searchFlights } from "./matcher.js";
 
-test("filters by origin and destination case-insensitively", () => {
-  const results = searchFlights({ origin: "jfk", destination: "cdg" });
-  assert.ok(results.length >= 2);
-  assert.ok(results.every((f) => f.origin === "JFK" && f.destination === "CDG"));
+test("parses IATA codes from raw codes or datalist labels", () => {
+  assert.equal(parseAirportCode("jfk"), "JFK");
+  assert.equal(parseAirportCode("JFK — New York"), "JFK");
+  assert.equal(parseAirportCode("  "), "");
 });
 
-test("filters by credit card program", () => {
-  // Alaska Mileage Plan only accepts Bilt transfers in data.js
+test("filters by origin, destination, and date", () => {
+  const results = searchFlights({
+    origin: "JFK — New York",
+    destination: "CDG — Paris",
+    date: "2026-12-28",
+  });
+  assert.equal(results.length, 2);
+  assert.ok(results.every((f) => f.origin === "JFK" && f.destination === "CDG" && f.date === "2026-12-28"));
+});
+
+test("filters by stops, airline, and maxPoints", () => {
+  const nonstopOnly = searchFlights({ origin: "JFK", destination: "CDG", stops: "nonstop" });
+  assert.ok(nonstopOnly.every((f) => f.stops === 0));
+
+  const under25k = searchFlights({ maxPoints: 25000 });
+  assert.ok(under25k.length > 0);
+  assert.ok(under25k.every((f) => f.bookingPaths.every((p) => p.pointsRequired <= 25000)));
+
+  const klmOnly = searchFlights({ airline: "KLM" });
+  assert.equal(klmOnly.length, 1);
+  assert.equal(klmOnly[0].stops, 1);
+});
+
+test("multiplies points, taxes, and cash price by passenger count", () => {
+  const [one] = searchFlights({ origin: "EWR", destination: "FRA", passengers: 1, cards: ["chase"] });
+  const [two] = searchFlights({ origin: "EWR", destination: "FRA", passengers: 2, cards: ["chase"] });
+  assert.equal(two.bookingPaths[0].pointsRequired, one.bookingPaths[0].pointsRequired * 2);
+  assert.equal(two.bookingPaths[0].taxesUsd, one.bookingPaths[0].taxesUsd * 2);
+  assert.equal(two.totalCashPriceUsd, one.totalCashPriceUsd * 2);
+});
+
+test("filters by credit card program and sorts by duration", () => {
   const biltOnly = searchFlights({ origin: "SFO", destination: "HND", cards: ["bilt"] });
-  assert.equal(biltOnly.length, 1);
   assert.equal(biltOnly[0].bookingPaths[0].program.id, "alaska");
-  assert.equal(biltOnly[0].bookingPaths[0].pointsRequired, 60000);
 
-  const chaseOnly = searchFlights({ origin: "SFO", destination: "HND", cards: ["chase"] });
-  assert.equal(chaseOnly.length, 1);
-  assert.ok(chaseOnly[0].bookingPaths.every((p) => p.card.id === "chase"));
-  assert.equal(chaseOnly[0].bookingPaths[0].program.id, "avios_ba");
-});
-
-test("sorts booking paths by lowest points required", () => {
-  const [flight] = searchFlights({ query: "UA 960" });
-  const points = flight.bookingPaths.map((p) => p.pointsRequired);
-  for (let i = 1; i < points.length; i++) {
-    assert.ok(points[i] >= points[i - 1]);
+  const byDuration = searchFlights({ sortBy: "duration" });
+  for (let i = 1; i < byDuration.length; i++) {
+    assert.ok(byDuration[i].durationMinutes >= byDuration[i - 1].durationMinutes);
   }
-});
-
-test("calculates cents per point accurately", () => {
-  const [flight] = searchFlights({ query: "UA 960", cards: ["chase"] });
-  const aeroplanPath = flight.bookingPaths.find((p) => p.program.id === "aeroplan");
-  // ($4100 - $55) / 60000 * 100 = 6.74
-  assert.equal(aeroplanPath.centsPerPoint, 6.74);
 });

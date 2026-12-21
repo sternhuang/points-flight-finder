@@ -3,61 +3,126 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Points Flight Finder</title>
+    <title>Points Flights</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <header class="header">
-      <div class="container">
-        <h1>Points Flight Finder</h1>
-        <p class="subtitle">
-          Search a flight and see how to book it with Chase, Capital One, or Bilt points.
-        </p>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">✈</span>
+          <span class="brand-name">Points Flights</span>
+        </div>
+        <span class="badge-note">Chase · Capital One · Bilt</span>
       </div>
     </header>
 
     <main class="container">
-      <section class="search-card">
-        <form id="search-form" class="search-grid">
-          <label>
-            Origin (IATA)
-            <input id="origin" name="origin" type="text" placeholder="e.g. JFK" maxlength="3" />
-          </label>
-          <label>
-            Destination (IATA)
-            <input id="destination" name="destination" type="text" placeholder="e.g. CDG" maxlength="3" />
-          </label>
-          <label>
-            Flight / Airline
-            <input id="query" name="query" type="text" placeholder="e.g. AF 7 or United" />
-          </label>
-          <label>
-            Cabin
-            <select id="cabin" name="cabin">
+      <section class="search-shell">
+        <form id="search-form">
+          <div class="trip-controls">
+            <select id="passengers" name="passengers" class="ghost-select" aria-label="Passengers">
+              <option value="1">1 passenger</option>
+              <option value="2">2 passengers</option>
+              <option value="3">3 passengers</option>
+              <option value="4">4 passengers</option>
+            </select>
+            <select id="cabin" name="cabin" class="ghost-select" aria-label="Cabin class">
               <option value="all">All cabins</option>
               <option value="Economy">Economy</option>
               <option value="Business">Business</option>
             </select>
-          </label>
-
-          <fieldset class="cards-filter">
-            <legend>Your Points Programs</legend>
-            <div id="card-checkboxes" class="checkbox-row"></div>
-          </fieldset>
-
-          <div class="actions">
-            <button type="submit" class="btn-primary">Search</button>
-            <button type="button" id="reset-btn" class="btn-secondary">Reset</button>
+            <button type="button" id="reset-btn" class="text-btn">Clear all</button>
           </div>
+
+          <div class="route-row">
+            <div class="input-box">
+              <span class="input-label">Where from?</span>
+              <input
+                id="origin"
+                name="origin"
+                type="text"
+                list="airport-list"
+                placeholder="City or airport (e.g. JFK)"
+                autocomplete="off"
+              />
+            </div>
+
+            <button
+              type="button"
+              id="swap-btn"
+              class="swap-btn"
+              title="Swap origin and destination"
+              aria-label="Swap origin and destination"
+            >
+              ⇄
+            </button>
+
+            <div class="input-box">
+              <span class="input-label">Where to?</span>
+              <input
+                id="destination"
+                name="destination"
+                type="text"
+                list="airport-list"
+                placeholder="City or airport (e.g. CDG)"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="input-box date-box">
+              <span class="input-label">Departure</span>
+              <input id="date" name="date" type="date" aria-label="Departure date" />
+            </div>
+
+            <button type="submit" class="explore-btn">Search</button>
+          </div>
+
+          <datalist id="airport-list"></datalist>
         </form>
+      </section>
+
+      <section class="filter-bar" aria-label="Filters">
+        <div id="card-pills" class="pill-group"></div>
+
+        <select id="stops" class="filter-pill" aria-label="Stops">
+          <option value="any">Stops: Any</option>
+          <option value="nonstop">Nonstop only</option>
+          <option value="1stop">1 stop or fewer</option>
+        </select>
+
+        <select id="airline" class="filter-pill" aria-label="Airlines">
+          <option value="all">Airlines: All</option>
+        </select>
+
+        <select id="max-points" class="filter-pill" aria-label="Max points">
+          <option value="0">Points: Any</option>
+          <option value="25000">Up to 25k pts</option>
+          <option value="50000">Up to 50k pts</option>
+          <option value="80000">Up to 80k pts</option>
+        </select>
+
+        <div class="sort-wrap">
+          <label for="sort-by">Sort by</label>
+          <select id="sort-by" class="filter-pill">
+            <option value="points">Lowest points</option>
+            <option value="value">Best value (¢/pt)</option>
+            <option value="taxes">Lowest taxes</option>
+            <option value="duration">Shortest duration</option>
+          </select>
+        </div>
       </section>
 
       <section class="results-section">
         <div class="results-header">
-          <h2 id="results-count">Flights</h2>
-          <span class="badge-note">Sample award data</span>
+          <div>
+            <h1 id="results-title">Departing flights</h1>
+            <p id="results-subtitle" class="results-subtitle"></p>
+          </div>
+          <span class="sample-hint">Sample dates: Dec 28–30, 2026 &amp; Jan 5–6, 2027</span>
         </div>
-        <div id="results" class="results-list"></div>
+
+        <div id="results" class="flight-list"></div>
       </section>
     </main>
 
