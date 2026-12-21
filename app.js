@@ -54,7 +54,23 @@ function setupPlaceAutocomplete(inputId, menuId) {
     activeIndex = -1;
 
     if (groups.length === 0) {
-      menu.innerHTML = `<div class="suggestion-item" style="cursor:default;color:var(--muted)">Type any 3-letter IATA code (e.g. JFK)</div>`;
+      const code = input.value.trim().toUpperCase();
+      if (/^[A-Z]{3}$/.test(code)) {
+        menu.innerHTML = `
+          <button type="button" class="suggestion-item" role="option" data-value="${code}">
+            ${PLANE_SVG}
+            <div>
+              <div class="suggestion-title">Use airport code <span class="iata-tag">${code}</span></div>
+              <div class="suggestion-sub">Custom 3-letter IATA code</div>
+            </div>
+          </button>`;
+        menu.querySelector("button").addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          selectValue(code);
+        });
+      } else {
+        menu.innerHTML = `<div class="suggestion-item" style="cursor:default;color:var(--muted)">No match — type any 3-letter IATA code (e.g. EGE)</div>`;
+      }
       menu.classList.add("open");
       input.setAttribute("aria-expanded", "true");
       return;
