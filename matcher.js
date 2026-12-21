@@ -160,3 +160,28 @@ function sortFlights(flights, sortBy) {
   };
   return flights.sort(sorters[sortBy] || sorters.points);
 }
+
+/**
+ * Searches outbound flights and (for round-trip) matching return flights.
+ */
+export function searchTrips(
+  { tripType = "roundtrip", returnDate = "", ...params } = {},
+  flights = SAMPLE_FLIGHTS
+) {
+  const outbound = searchFlights(params, flights);
+  if (tripType !== "roundtrip") {
+    return { outbound, returnFlights: [] };
+  }
+
+  const returnFlights = searchFlights(
+    {
+      ...params,
+      origin: params.destination || "",
+      destination: params.origin || "",
+      date: returnDate,
+    },
+    flights
+  );
+
+  return { outbound, returnFlights };
+}

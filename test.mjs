@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getPlaceSuggestions, resolveAirportCodes, searchFlights } from "./matcher.js";
+import { getPlaceSuggestions, resolveAirportCodes, searchFlights, searchTrips } from "./matcher.js";
 
 test("resolves IATA codes, city names, and formatted labels", () => {
   assert.deepEqual([...resolveAirportCodes("jfk")], ["JFK"]);
@@ -62,4 +62,26 @@ test("filters by credit card program and sorts by duration", () => {
   for (let i = 1; i < byDuration.length; i++) {
     assert.ok(byDuration[i].durationMinutes >= byDuration[i - 1].durationMinutes);
   }
+});
+
+test("round-trip search returns both outbound and swapped return flights", () => {
+  const rt = searchTrips({
+    tripType: "roundtrip",
+    origin: "New York",
+    destination: "Paris",
+    date: "2026-12-28",
+    returnDate: "2027-01-04",
+  });
+  assert.equal(rt.outbound.length, 2);
+  assert.equal(rt.returnFlights.length, 2);
+  assert.ok(rt.returnFlights.every((f) => f.origin === "CDG" && f.destination === "JFK"));
+
+  const ow = searchTrips({
+    tripType: "oneway",
+    origin: "New York",
+    destination: "Paris",
+    date: "2026-12-28",
+  });
+  assert.equal(ow.outbound.length, 2);
+  assert.equal(ow.returnFlights.length, 0);
 });
