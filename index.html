@@ -16,7 +16,9 @@
     <header class="hero">
       <div class="container hero-inner">
         <h1>Points Flights</h1>
-        <p class="hero-sub">Compare award bookings across Chase, Capital One, and Bilt</p>
+        <p class="hero-sub">
+          Enter your trip once — launch pre-filled award searches across your Chase, Capital One &amp; Bilt transfer partners
+        </p>
       </div>
     </header>
 
@@ -48,13 +50,14 @@
 
             <div class="control-item">
               <select id="cabin" name="cabin" class="ghost-select" aria-label="Cabin class">
-                <option value="all">All cabins</option>
                 <option value="Economy">Economy</option>
                 <option value="Business">Business</option>
               </select>
             </div>
 
-            <button type="button" id="reset-btn" class="text-btn">Reset</button>
+            <span id="ext-badge" class="ext-badge" title="Load the local Chrome extension to auto-read award prices from tabs">
+              Extension not detected
+            </span>
           </div>
 
           <div class="fields-row">
@@ -66,6 +69,7 @@
                   name="origin"
                   type="text"
                   placeholder="Where from?"
+                  value="New York (JFK)"
                   aria-label="Where from"
                   aria-autocomplete="list"
                   aria-expanded="false"
@@ -94,6 +98,7 @@
                   name="destination"
                   type="text"
                   placeholder="Where to?"
+                  value="Paris (CDG)"
                   aria-label="Where to"
                   aria-autocomplete="list"
                   aria-expanded="false"
@@ -122,11 +127,11 @@
             </div>
           </div>
 
-          <button type="submit" class="explore-fab">
+          <button type="submit" id="launch-all-btn" class="explore-fab">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
             </svg>
-            Explore
+            <span id="launch-all-label">Search all partners</span>
           </button>
         </form>
       </section>
@@ -134,55 +139,44 @@
       <section class="filter-bar" aria-label="Filters">
         <div id="card-pills" class="pill-group"></div>
 
-        <select id="stops" class="filter-pill" aria-label="Stops">
-          <option value="any">Stops</option>
-          <option value="nonstop">Nonstop only</option>
-          <option value="1stop">1 stop or fewer</option>
+        <select id="alliance" class="filter-pill" aria-label="Alliance">
+          <option value="all">All alliances</option>
+          <option value="Star Alliance">Star Alliance</option>
+          <option value="SkyTeam">SkyTeam</option>
+          <option value="oneworld">oneworld</option>
         </select>
 
-        <select id="airline" class="filter-pill" aria-label="Airlines">
-          <option value="all">Airlines</option>
-        </select>
-
-        <select id="max-points" class="filter-pill" aria-label="Max points">
-          <option value="0">Points</option>
-          <option value="25000">Up to 25k pts</option>
-          <option value="50000">Up to 50k pts</option>
-          <option value="80000">Up to 80k pts</option>
-        </select>
-
-        <div class="sort-wrap">
-          <select id="sort-by" class="filter-pill" aria-label="Sort by">
-            <option value="points">Sort: Lowest points</option>
-            <option value="value">Sort: Best value (¢/pt)</option>
-            <option value="taxes">Sort: Lowest taxes</option>
-            <option value="duration">Sort: Shortest duration</option>
-          </select>
+        <div class="cash-ref-wrap">
+          <label for="cash-price">Cash fare ($)</label>
+          <input id="cash-price" type="number" min="0" step="10" placeholder="e.g. 950" />
+          <a id="gflights-link" class="gflights-btn" href="https://www.google.com/travel/flights" target="_blank" rel="noopener noreferrer">
+            Google Flights ↗
+          </a>
         </div>
       </section>
 
       <section class="results-section">
-        <div id="trip-summary" class="trip-summary" hidden></div>
-
         <div class="results-header">
           <div>
-            <h2 id="results-title">Top departing flights</h2>
+            <h2 id="results-title">Transfer partner search engines</h2>
             <p id="results-subtitle" class="results-subtitle"></p>
           </div>
-          <span class="sample-hint">Sample dates: Dec 28–30, 2026 &amp; Jan 4–12, 2027</span>
+          <div class="header-actions">
+            <button type="button" id="clear-quotes-btn" class="text-btn">Clear quotes</button>
+          </div>
         </div>
 
         <div id="results" class="flight-list"></div>
 
-        <div id="return-section" class="return-section" hidden>
-          <div class="results-header">
-            <div>
-              <h2 id="return-title">Returning flights</h2>
-              <p id="return-subtitle" class="results-subtitle"></p>
-            </div>
-          </div>
-          <div id="return-results" class="flight-list"></div>
-        </div>
+        <details class="ext-help">
+          <summary>Want automatic price fetching in your own browser? Load the free local Chrome extension</summary>
+          <ol>
+            <li>Clone or pull this repo locally (<code>git pull</code>).</li>
+            <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>) and enable <strong>Developer mode</strong>.</li>
+            <li>Click <strong>Load unpacked</strong> and select the <code>extension/</code> folder in this repo.</li>
+            <li>Refresh this page — the badge will turn green (<strong>Extension connected</strong>). Clicking <strong>Search all partners</strong> will open background tabs using your existing airline logins and fill the miles &amp; taxes column automatically.</li>
+          </ol>
+        </details>
       </section>
     </main>
 

@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Points Flights Companion",
+  "version": "0.1.0",
+  "description": "Opens award searches in your logged-in browser tabs and reads lowest miles/taxes back into Points Flights.",
+  "permissions": ["tabs", "scripting"],
+  "host_permissions": [
+    "https://www.united.com/*",
+    "https://www.aircanada.com/*",
+    "https://www.alaskaair.com/*",
+    "https://www.virginatlantic.com/*",
+    "https://www.airfrance.us/*",
+    "https://www.britishairways.com/*",
+    "https://www.lifemiles.com/*",
+    "https://www.singaporeair.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://sternhuang.github.io/points-flight-finder/*",
+        "http://localhost:*/*",
+        "http://127.0.0.1:*/*"
+      ],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

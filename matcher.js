@@ -1,32 +1,29 @@
-import { AIRLINE_PROGRAMS, AIRPORTS, CARD_PROGRAMS, SAMPLE_FLIGHTS } from "./data.js";
+import { AIRLINE_PROGRAMS, AIRPORTS, CARD_PROGRAMS } from "./data.js";
 
 /**
- * Resolves an input like "JFK", "New York", or "John F. Kennedy (JFK)" into matching IATA codes.
- * Returns null if the input is empty (meaning no filter).
+ * Extracts a single 3-letter IATA code from "JFK", "New York (JFK)", or a city name ("New York" -> "JFK").
  */
-export function resolveAirportCodes(value = "", airports = AIRPORTS) {
+export function resolvePrimaryAirportCode(value = "", airports = AIRPORTS) {
   const trimmed = value.trim();
-  if (!trimmed) return null;
+  if (!trimmed) return "";
 
   const upper = trimmed.toUpperCase();
   const codeMatch = upper.match(/\(([A-Z]{3})\)$/) || upper.match(/^([A-Z]{3})$/);
-  if (codeMatch) return new Set([codeMatch[1]]);
+  if (codeMatch) return codeMatch[1];
 
   const lower = trimmed.toLowerCase();
-  const matched = airports
-    .filter(
-      (a) =>
-        a.city.toLowerCase().includes(lower) ||
-        a.name.toLowerCase().includes(lower) ||
-        a.code.toLowerCase().includes(lower)
-    )
-    .map((a) => a.code);
-
-  return new Set(matched.length > 0 ? matched : [upper]);
+  const hit = airports.find(
+    (a) =>
+      a.city.toLowerCase() === lower ||
+      a.city.toLowerCase().includes(lower) ||
+      a.name.toLowerCase().includes(lower) ||
+      a.code.toLowerCase() === lower
+  );
+  return hit ? hit.code : upper.slice(0, 3);
 }
 
 /**
- * Groups matching airports by city for the Google Flights-style autocomplete dropdown.
+ * Groups matching airports by city for the Material autocomplete dropdown.
  */
 export function getPlaceSuggestions(query = "", airports = AIRPORTS) {
   const q = query.trim().toLowerCase();
@@ -38,7 +35,7 @@ export function getPlaceSuggestions(query = "", airports = AIRPORTS) {
           a.name.toLowerCase().includes(q) ||
           a.region.toLowerCase().includes(q)
       )
-    : airports;
+    : airports.slice(0, 12);
 
   const byCity = new Map();
   for (const airport of filtered) {
@@ -56,132 +53,100 @@ export function getPlaceSuggestions(query = "", airports = AIRPORTS) {
 }
 
 /**
- * Search flights and compute bookable credit-card point paths for each match.
+ * Builds a Google Flights URL for quick cash fare comparison.
  */
-export function searchFlights(
+export function buildGoogleFlightsUrl({ origin, destination, date, returnDate, tripType, cabin }) {
+  const o = resolvePrimaryAirportCode(origin);
+  const d = resolvePrimaryAirportCode(destination);
+  if (!o || !d) return "https://www.google.com/travel/flights";
+  let q = `Flights to ${d} from ${o}`;
+  if (date) q += ` on ${date}`;
+  if (tripType === "roundtrip" && returnDate) q += ` returning ${returnDate}`;
+  if (cabin === "Business") q += " business class";
+  return `https://www.google.com/travel/flights?q=${encodeURIComponent(q)}`;
+}
+
+/**
+ * Returns airline programs reachable from the user's selected cards, with pre-filled award search URLs.
+ */
+export function buildProgramLinks(
   {
     origin = "",
     destination = "",
     date = "",
-    cabin = "all",
+    returnDate = "",
+    tripType = "roundtrip",
     passengers = 1,
-    stops = "any",
-    airline = "all",
-    maxPoints = 0,
+    cabin = "Economy",
+    alliance = "all",
     cards = [],
-    sortBy = "points",
   } = {},
-  flights = SAMPLE_FLIGHTS
+  programs = AIRLINE_PROGRAMS
 ) {
-  const originCodes = resolveAirportCodes(origin);
-  const destCodes = resolveAirportCodes(destination);
-  const normDate = date.trim();
-  const pax = Math.max(1, Number(passengers) || 1);
-  const maxPts = Number(maxPoints) || 0;
+  const o = resolvePrimaryAirportCode(origin);
+  const d = resolvePrimaryAirportCode(destination);
   const allowedCards = cards.length > 0 ? new Set(cards) : new Set(Object.keys(CARD_PROGRAMS));
+  const pax = Math.max(1, Number(passengers) || 1);
+  const hasRoute = Boolean(o && d && date);
 
-  const results = flights
-    .filter((f) => {
-      if (originCodes && !originCodes.has(f.origin)) return false;
-      if (destCodes && !destCodes.has(f.destination)) return false;
-      if (normDate && f.date !== normDate) return false;
-      if (cabin !== "all" && f.cabin.toLowerCase() !== cabin.toLowerCase()) return false;
-      if (airline !== "all" && f.airline !== airline) return false;
-      if (stops === "nonstop" && f.stops !== 0) return false;
-      if (stops === "1stop" && f.stops > 1) return false;
-      return true;
-    })
-    .map((flight) => {
-      let bookingPaths = buildBookingPaths(flight, allowedCards, pax);
-      if (maxPts > 0) {
-        bookingPaths = bookingPaths.filter((p) => p.pointsRequired <= maxPts);
-      }
+  return programs
+    .filter((prog) => alliance === "all" || prog.alliance === alliance)
+    .map((prog) => {
+      const matchingCards = Object.entries(prog.transfers)
+        .filter(([cardId]) => allowedCards.has(cardId) && CARD_PROGRAMS[cardId])
+        .map(([cardId, transfer]) => ({
+          ...CARD_PROGRAMS[cardId],
+          ratio: transfer.ratio,
+          ratioLabel: `1:${transfer.ratio}`,
+          time: transfer.time,
+        }));
+
+      if (matchingCards.length === 0) return null;
+
+      const url = hasRoute
+        ? prog.buildUrl({
+            origin: o,
+            destination: d,
+            date,
+            returnDate,
+            tripType,
+            passengers: pax,
+            cabin,
+          })
+        : prog.buildUrl({
+            origin: o || "JFK",
+            destination: d || "LHR",
+            date: date || "2027-01-15",
+            returnDate: returnDate || "",
+            tripType,
+            passengers: pax,
+            cabin,
+          });
+
       return {
-        ...flight,
-        passengers: pax,
-        totalCashPriceUsd: flight.cashPriceUsd * pax,
-        bookingPaths,
+        ...prog,
+        origin: o,
+        destination: d,
+        matchingCards,
+        url,
+        readyToLaunch: hasRoute,
       };
     })
-    .filter((flight) => flight.bookingPaths.length > 0);
-
-  return sortFlights(results, sortBy);
-}
-
-export function buildBookingPaths(flight, allowedCards, passengers = 1) {
-  const paths = [];
-
-  for (const option of flight.awardOptions) {
-    const program = AIRLINE_PROGRAMS[option.programId];
-    if (!program) continue;
-
-    for (const [cardId, transfer] of Object.entries(program.transfers)) {
-      if (!allowedCards.has(cardId)) continue;
-      const card = CARD_PROGRAMS[cardId];
-      if (!card) continue;
-
-      const milesRequired = option.miles * passengers;
-      const pointsRequired = Math.ceil(milesRequired / transfer.ratio);
-      const taxesUsd = option.taxesUsd * passengers;
-      const netValueUsd = Math.max(0, flight.cashPriceUsd * passengers - taxesUsd);
-      const centsPerPoint = pointsRequired > 0 ? (netValueUsd / pointsRequired) * 100 : 0;
-
-      paths.push({
-        card,
-        program,
-        milesRequired,
-        pointsRequired,
-        transferRatio: `1:${transfer.ratio}`,
-        transferTime: transfer.time,
-        taxesUsd,
-        centsPerPoint: Number(centsPerPoint.toFixed(2)),
-        steps: [
-          `Confirm ${passengers} award seat${passengers > 1 ? "s" : ""} for ${flight.flightNumber} (${flight.origin} → ${flight.destination} on ${flight.date}, ${flight.cabin}) on ${program.name}.`,
-          `Transfer ${pointsRequired.toLocaleString()} ${card.name} to ${program.name} (1:${transfer.ratio}, ${transfer.time}).`,
-          `Book on ${program.name} for ${milesRequired.toLocaleString()} miles + $${taxesUsd.toLocaleString()} taxes/fees.`,
-        ],
-      });
-    }
-  }
-
-  return paths.sort((a, b) => a.pointsRequired - b.pointsRequired || a.taxesUsd - b.taxesUsd);
-}
-
-function sortFlights(flights, sortBy) {
-  const sorters = {
-    points: (a, b) => a.bookingPaths[0].pointsRequired - b.bookingPaths[0].pointsRequired,
-    value: (a, b) =>
-      Math.max(...b.bookingPaths.map((p) => p.centsPerPoint)) -
-      Math.max(...a.bookingPaths.map((p) => p.centsPerPoint)),
-    taxes: (a, b) =>
-      Math.min(...a.bookingPaths.map((p) => p.taxesUsd)) -
-      Math.min(...b.bookingPaths.map((p) => p.taxesUsd)),
-    duration: (a, b) => a.durationMinutes - b.durationMinutes,
-  };
-  return flights.sort(sorters[sortBy] || sorters.points);
+    .filter(Boolean);
 }
 
 /**
- * Searches outbound flights and (for round-trip) matching return flights.
+ * Computes required card points and cents-per-point value from a scraped or manually entered quote.
  */
-export function searchTrips(
-  { tripType = "roundtrip", returnDate = "", ...params } = {},
-  flights = SAMPLE_FLIGHTS
-) {
-  const outbound = searchFlights(params, flights);
-  if (tripType !== "roundtrip") {
-    return { outbound, returnFlights: [] };
-  }
+export function calculateQuoteMetrics({ miles = 0, taxesUsd = 0, cashPriceUsd = 0, ratio = 1 } = {}) {
+  const m = Math.max(0, Number(miles) || 0);
+  const tax = Math.max(0, Number(taxesUsd) || 0);
+  const cash = Math.max(0, Number(cashPriceUsd) || 0);
+  const pointsRequired = m > 0 ? Math.ceil(m / (ratio || 1)) : 0;
+  const cpp =
+    pointsRequired > 0 && cash > 0
+      ? Number(((Math.max(0, cash - tax) / pointsRequired) * 100).toFixed(2))
+      : null;
 
-  const returnFlights = searchFlights(
-    {
-      ...params,
-      origin: params.destination || "",
-      destination: params.origin || "",
-      date: returnDate,
-    },
-    flights
-  );
-
-  return { outbound, returnFlights };
+  return { pointsRequired, taxesUsd: tax, centsPerPoint: cpp };
 }

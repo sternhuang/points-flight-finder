@@ -1,50 +1,33 @@
-# Points Flight Finder
+# Points Flights
 
-Search a flight and see how to book it with **Chase Ultimate Rewards**, **Capital One Miles**, or **Bilt Rewards** points.
+Free personal workflow tool for comparing award flights across **Chase Ultimate Rewards**, **Capital One Miles**, and **Bilt Rewards** transfer partners — no paid APIs required.
 
-Zero build step, zero npm dependencies — deploys directly to GitHub Pages.
+## Two Ways to Use It
+
+### 1. Web App (Zero Setup)
+Open https://sternhuang.github.io/points-flight-finder/
+- Enter your route, dates (round-trip or one-way), passengers, cabin, and cards **once**.
+- Click **Open all in tabs** (or individual **Search ↗** links) to launch pre-filled award searches in your browser.
+- Enter the cash fare from Google Flights + miles/taxes you see to compare **¢/pt** side-by-side.
+
+### 2. Local Chrome Extension (Auto-Search + Scrape in Your Own Browser)
+Runs locally in your browser using your existing airline logins — no passwords stored or sent anywhere.
+1. Pull this repo: `git pull`
+2. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
+3. Click **Load unpacked** and select the `extension/` folder.
+4. Refresh the web app — the badge turns green (**Extension connected**). Clicking **Auto-search all partners** opens background tabs and fills the miles & taxes column automatically.
 
 ## Local Development
 
-Serve the folder with any static server (ES modules require HTTP, not `file://`):
-
 ```bash
 npx serve .
-# or
-python -m http.server 8080
-```
-
-Run tests (Node 18+):
-
-```bash
 node --test test.mjs
 ```
 
-## Push to GitHub & Host on GitHub Pages
-
-1. Create a GitHub repo and push:
-   ```bash
-   gh repo create points-flight-finder --public --source=. --remote=origin --push
-   ```
-   *(Or create a repo on github.com, then run `git remote add origin <url>` and `git push -u origin main`.)*
-2. Enable GitHub Pages:
-   - Repo **Settings → Pages → Build and deployment → Source**: select **GitHub Actions**.
-   - Every push to `main` automatically deploys via `.github/workflows/pages.yml`.
-3. Add your friend as a collaborator:
-   - Repo **Settings → Collaborators → Add people**.
-   - Suggested workflow: branch per feature (`git checkout -b feat/your-change`), open a PR, review, merge to `main`.
-
 ## Project Structure
-
-- `index.html` — Search UI and results layout
-- `styles.css` — Styling
-- `app.js` — DOM state and rendering
-- `data.js` — Card transfer partner graph and sample flights
-- `matcher.js` — Flight filtering, point math, cents-per-point, and booking steps
-- `test.mjs` — Unit tests for `matcher.js`
-- `.github/workflows/pages.yml` — GitHub Pages auto-deploy
-
-## Next Steps
-
-- Replace `SAMPLE_FLIGHTS` in `data.js` with live award availability (e.g. Seats.aero Partner API or a small serverless proxy so API keys stay off the client).
-- Add date picker, passenger count, and transfer bonus multipliers.
+- `index.html`, `styles.css`, `app.js` — Material 3 dark Google Flights-style UI
+- `data.js` — Credit card transfer partners, airport catalog, and airline award URL builders
+- `matcher.js` — Airport autocomplete, URL generation, and ¢/pt math
+- `test.mjs` — Unit tests (`node --test test.mjs`)
+- `extension/` — Manifest V3 Chrome extension (`manifest.json`, `bridge.js`, `background.js`, `scraper.js`)
+- `.github/workflows/pages.yml` — Auto-deploys web app to GitHub Pages on push to `main`

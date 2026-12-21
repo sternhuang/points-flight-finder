@@ -1,87 +1,80 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getPlaceSuggestions, resolveAirportCodes, searchFlights, searchTrips } from "./matcher.js";
+import {
+  buildGoogleFlightsUrl,
+  buildProgramLinks,
+  calculateQuoteMetrics,
+  getPlaceSuggestions,
+  resolvePrimaryAirportCode,
+} from "./matcher.js";
 
-test("resolves IATA codes, city names, and formatted labels", () => {
-  assert.deepEqual([...resolveAirportCodes("jfk")], ["JFK"]);
-  assert.deepEqual([...resolveAirportCodes("New York (JFK)")], ["JFK"]);
-  assert.deepEqual([...resolveAirportCodes("New York")].sort(), ["EWR", "JFK"]);
-  assert.equal(resolveAirportCodes("  "), null);
+test("resolves IATA codes from raw codes, formatted labels, and city names", () => {
+  assert.equal(resolvePrimaryAirportCode("jfk"), "JFK");
+  assert.equal(resolvePrimaryAirportCode("New York (JFK)"), "JFK");
+  assert.equal(resolvePrimaryAirportCode("Paris"), "CDG");
+  assert.equal(resolvePrimaryAirportCode("  "), "");
 });
 
 test("groups autocomplete suggestions by city", () => {
   const nyGroups = getPlaceSuggestions("new york");
   assert.equal(nyGroups.length, 1);
   assert.equal(nyGroups[0].city, "New York");
-  assert.deepEqual(
-    nyGroups[0].airports.map((a) => a.code),
-    ["JFK", "EWR"]
-  );
+  assert.ok(nyGroups[0].airports.some((a) => a.code === "JFK"));
+  assert.ok(nyGroups[0].airports.some((a) => a.code === "EWR"));
 });
 
-test("filters by city name (matching multiple airports) and date", () => {
-  const results = searchFlights({
-    origin: "New York",
-    destination: "Paris",
-    date: "2026-12-28",
-  });
-  assert.equal(results.length, 2);
-  assert.ok(results.every((f) => f.origin === "JFK" && f.destination === "CDG"));
-
-  const allNy = searchFlights({ origin: "New York" });
-  assert.ok(allNy.some((f) => f.origin === "JFK"));
-  assert.ok(allNy.some((f) => f.origin === "EWR"));
-});
-
-test("filters by stops, airline, and maxPoints", () => {
-  const nonstopOnly = searchFlights({ origin: "JFK", destination: "CDG", stops: "nonstop" });
-  assert.ok(nonstopOnly.every((f) => f.stops === 0));
-
-  const under25k = searchFlights({ maxPoints: 25000 });
-  assert.ok(under25k.length > 0);
-  assert.ok(under25k.every((f) => f.bookingPaths.every((p) => p.pointsRequired <= 25000)));
-
-  const klmOnly = searchFlights({ airline: "KLM" });
-  assert.equal(klmOnly.length, 1);
-  assert.equal(klmOnly[0].stops, 1);
-});
-
-test("multiplies points, taxes, and cash price by passenger count", () => {
-  const [one] = searchFlights({ origin: "EWR", destination: "FRA", passengers: 1, cards: ["chase"] });
-  const [two] = searchFlights({ origin: "EWR", destination: "FRA", passengers: 2, cards: ["chase"] });
-  assert.equal(two.bookingPaths[0].pointsRequired, one.bookingPaths[0].pointsRequired * 2);
-  assert.equal(two.bookingPaths[0].taxesUsd, one.bookingPaths[0].taxesUsd * 2);
-  assert.equal(two.totalCashPriceUsd, one.totalCashPriceUsd * 2);
-});
-
-test("filters by credit card program and sorts by duration", () => {
-  const biltOnly = searchFlights({ origin: "SFO", destination: "HND", cards: ["bilt"] });
-  assert.equal(biltOnly[0].bookingPaths[0].program.id, "alaska");
-
-  const byDuration = searchFlights({ sortBy: "duration" });
-  for (let i = 1; i < byDuration.length; i++) {
-    assert.ok(byDuration[i].durationMinutes >= byDuration[i - 1].durationMinutes);
-  }
-});
-
-test("round-trip search returns both outbound and swapped return flights", () => {
-  const rt = searchTrips({
+test("builds pre-filled award URLs filtered by credit card program", () => {
+  const biltPrograms = buildProgramLinks({
+    origin: "New York (JFK)",
+    destination: "Paris (CDG)",
+    date: "2027-01-15",
+    returnDate: "2027-01-22",
     tripType: "roundtrip",
-    origin: "New York",
-    destination: "Paris",
-    date: "2026-12-28",
-    returnDate: "2027-01-04",
+    passengers: 2,
+    cabin: "Business",
+    cards: ["bilt"],
   });
-  assert.equal(rt.outbound.length, 2);
-  assert.equal(rt.returnFlights.length, 2);
-  assert.ok(rt.returnFlights.every((f) => f.origin === "CDG" && f.destination === "JFK"));
 
-  const ow = searchTrips({
+  const alaska = biltPrograms.find((p) => p.id === "alaska");
+  assert.ok(alaska);
+  assert.match(alaska.url, /O=JFK/);
+  assert.match(alaska.url, /D=CDG/);
+  assert.match(alaska.url, /OD=2027-01-15/);
+  assert.match(alaska.url, /DD=2027-01-22/);
+  assert.match(alaska.url, /A=2/);
+  assert.match(alaska.url, /RT=true/);
+
+  const chasePrograms = buildProgramLinks({
+    origin: "JFK",
+    destination: "CDG",
+    date: "2027-01-15",
     tripType: "oneway",
-    origin: "New York",
-    destination: "Paris",
-    date: "2026-12-28",
+    cards: ["chase"],
   });
-  assert.equal(ow.outbound.length, 2);
-  assert.equal(ow.returnFlights.length, 0);
+  assert.equal(chasePrograms.find((p) => p.id === "alaska"), undefined);
+  const united = chasePrograms.find((p) => p.id === "united");
+  assert.ok(united);
+  assert.match(united.url, /f=JFK&t=CDG&d=2027-01-15&tt=2/);
+});
+
+test("builds Google Flights cash reference URL", () => {
+  const url = buildGoogleFlightsUrl({
+    origin: "New York (JFK)",
+    destination: "Tokyo (HND)",
+    date: "2027-02-01",
+    returnDate: "2027-02-10",
+    tripType: "roundtrip",
+    cabin: "Business",
+  });
+  assert.match(url, /google\.com\/travel\/flights\?q=/);
+  assert.match(decodeURIComponent(url), /Flights to HND from JFK on 2027-02-01 returning 2027-02-10 business class/);
+});
+
+test("calculates points and cents-per-point accurately", () => {
+  const m = calculateQuoteMetrics({ miles: 50000, taxesUsd: 215, cashPriceUsd: 3450, ratio: 1 });
+  assert.equal(m.pointsRequired, 50000);
+  assert.equal(m.centsPerPoint, 6.47);
+
+  const noCash = calculateQuoteMetrics({ miles: 25000, taxesUsd: 50, cashPriceUsd: 0 });
+  assert.equal(noCash.centsPerPoint, null);
 });
