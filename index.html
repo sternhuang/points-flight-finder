@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Points Flight Finder</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="container">
+        <h1>Points Flight Finder</h1>
+        <p class="subtitle">
+          Search a flight and see how to book it with Chase, Capital One, or Bilt points.
+        </p>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="search-card">
+        <form id="search-form" class="search-grid">
+          <label>
+            Origin (IATA)
+            <input id="origin" name="origin" type="text" placeholder="e.g. JFK" maxlength="3" />
+          </label>
+          <label>
+            Destination (IATA)
+            <input id="destination" name="destination" type="text" placeholder="e.g. CDG" maxlength="3" />
+          </label>
+          <label>
+            Flight / Airline
+            <input id="query" name="query" type="text" placeholder="e.g. AF 7 or United" />
+          </label>
+          <label>
+            Cabin
+            <select id="cabin" name="cabin">
+              <option value="all">All cabins</option>
+              <option value="Economy">Economy</option>
+              <option value="Business">Business</option>
+            </select>
+          </label>
+
+          <fieldset class="cards-filter">
+            <legend>Your Points Programs</legend>
+            <div id="card-checkboxes" class="checkbox-row"></div>
+          </fieldset>
+
+          <div class="actions">
+            <button type="submit" class="btn-primary">Search</button>
+            <button type="button" id="reset-btn" class="btn-secondary">Reset</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="results-section">
+        <div class="results-header">
+          <h2 id="results-count">Flights</h2>
+          <span class="badge-note">Sample award data</span>
+        </div>
+        <div id="results" class="results-list"></div>
+      </section>
+    </main>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
