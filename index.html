@@ -108,22 +108,23 @@
             </div>
 
             <div class="date-group" id="date-group">
-              <div class="date-cell">
+              <input id="date" name="date" type="hidden" />
+              <input id="return-date" name="returnDate" type="hidden" />
+
+              <button type="button" class="date-cell date-trigger" id="dep-trigger" aria-label="Departure date">
                 <svg class="field-icon icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 16H5V9h14v11z" />
                 </svg>
-                <div class="date-input-wrap">
-                  <span class="date-label">Departure</span>
-                  <input id="date" name="date" type="date" aria-label="Departure date" />
-                </div>
-              </div>
+                <span id="dep-display" class="date-display">Departure</span>
+              </button>
+
               <div class="date-divider" id="return-divider"></div>
-              <div class="date-cell" id="return-date-cell">
-                <div class="date-input-wrap">
-                  <span class="date-label">Return</span>
-                  <input id="return-date" name="returnDate" type="date" aria-label="Return date" />
-                </div>
-              </div>
+
+              <button type="button" class="date-cell date-trigger" id="return-date-cell" aria-label="Return date">
+                <span id="ret-display" class="date-display">Return</span>
+              </button>
+
+              <div class="calendar-popover" id="calendar-popover" role="dialog" aria-label="Choose trip dates"></div>
             </div>
           </div>
 

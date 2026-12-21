@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { formatShortDate, getMonthGrid, tripNights } from "./datepicker.js";
 import {
   buildGoogleFlightsUrl,
   buildProgramLinks,
@@ -109,4 +110,13 @@ test("nonstop toggle appends nonstop params to airline and Google Flights URLs",
     nonstop: true,
   });
   assert.match(decodeURIComponent(gf), /nonstop$/);
+});
+
+test("datepicker helpers format dates, build month grid, and compute trip span", () => {
+  assert.equal(formatShortDate("2027-01-12"), "Tue, Jan 12");
+  assert.equal(tripNights("2027-01-12", "2027-01-18"), 6);
+  assert.equal(tripNights("2027-01-18", "2027-01-12"), 0);
+  const jan2027 = getMonthGrid(2027, 0);
+  assert.equal(jan2027.title, "January 2027");
+  assert.equal(jan2027.cells.filter(Boolean).length, 31);
 });

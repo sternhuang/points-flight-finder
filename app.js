@@ -1,4 +1,5 @@
 import { AIRLINE_PROGRAMS, AIRPORTS, CARD_PROGRAMS } from "./data.js";
+import { initRangeDatePicker } from "./datepicker.js";
 import {
   buildGoogleFlightsUrl,
   buildProgramLinks,
@@ -27,6 +28,7 @@ const quotes = new Map(); // programId -> { miles, taxesUsd, status, tabId }
 let extensionConnected = false;
 let nonstopOnly = false;
 let allAirports = AIRPORTS;
+let datePicker = null;
 
 async function loadFullAirports() {
   try {
@@ -194,6 +196,7 @@ function syncExtensionBadge() {
 
 function renderPrograms() {
   dateGroupEl.classList.toggle("oneway", tripTypeEl.value === "oneway");
+  datePicker?.sync();
   const params = getSearchParams();
   gflightsLinkEl.href = buildGoogleFlightsUrl(params, allAirports);
 
@@ -356,6 +359,18 @@ function initControls() {
   defaultDates();
   setupPlaceAutocomplete("origin", "origin-menu");
   setupPlaceAutocomplete("destination", "destination-menu");
+  datePicker = initRangeDatePicker({
+    dateInput: form.date,
+    returnInput: form.returnDate,
+    tripTypeEl,
+    depTrigger: document.getElementById("dep-trigger"),
+    retTrigger: document.getElementById("return-date-cell"),
+    depDisplay: document.getElementById("dep-display"),
+    retDisplay: document.getElementById("ret-display"),
+    popover: document.getElementById("calendar-popover"),
+    onChange: renderPrograms,
+  });
+  datePicker.sync();
 
   for (const card of Object.values(CARD_PROGRAMS)) {
     const btn = document.createElement("button");
