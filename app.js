@@ -11,6 +11,7 @@ const tripTypeEl = document.getElementById("trip-type");
 const dateGroupEl = document.getElementById("date-group");
 const swapBtn = document.getElementById("swap-btn");
 const cardPillsEl = document.getElementById("card-pills");
+const nonstopToggleEl = document.getElementById("nonstop-toggle");
 const allianceEl = document.getElementById("alliance");
 const cashPriceEl = document.getElementById("cash-price");
 const gflightsLinkEl = document.getElementById("gflights-link");
@@ -24,6 +25,7 @@ const resultsEl = document.getElementById("results");
 const selectedCards = new Set(Object.keys(CARD_PROGRAMS));
 const quotes = new Map(); // programId -> { miles, taxesUsd, status, tabId }
 let extensionConnected = false;
+let nonstopOnly = false;
 let allAirports = AIRPORTS;
 
 async function loadFullAirports() {
@@ -99,8 +101,8 @@ function setupPlaceAutocomplete(inputId, menuId) {
           </div>
         </button>
         ${group.airports
-          .map(
-            (a) => `
+            .map(
+              (a) => `
           <button type="button" class="suggestion-item airport-item" role="option" data-value="${esc(a.city)} (${a.code})">
             ${PLANE_SVG}
             <div>
@@ -108,8 +110,8 @@ function setupPlaceAutocomplete(inputId, menuId) {
               <div class="suggestion-sub">${esc(a.region)}</div>
             </div>
           </button>`
-          )
-          .join("")}`
+            )
+            .join("")}`
       )
       .join("");
 
@@ -178,6 +180,7 @@ function getSearchParams() {
     returnDate: form.returnDate.value,
     passengers: Number(form.passengers.value) || 1,
     cabin: form.cabin.value,
+    nonstop: nonstopOnly,
     alliance: allianceEl.value,
     cards: [...selectedCards],
   };
@@ -390,6 +393,13 @@ swapBtn.addEventListener("click", () => {
 
 clearQuotesBtn.addEventListener("click", () => {
   quotes.clear();
+  renderPrograms();
+});
+
+nonstopToggleEl.addEventListener("click", () => {
+  nonstopOnly = !nonstopOnly;
+  nonstopToggleEl.classList.toggle("active", nonstopOnly);
+  nonstopToggleEl.setAttribute("aria-pressed", String(nonstopOnly));
   renderPrograms();
 });
 

@@ -111,7 +111,7 @@ export const AIRLINE_PROGRAMS = [
       bilt: { ratio: 1, time: "Instant" },
     },
     // shortcut: airline query params can change; update builder if United changes /fsr/choose-flights.
-    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers, cabin }) => {
+    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers, cabin, nonstop }) => {
       const p = new URLSearchParams({
         f: origin,
         t: destination,
@@ -127,6 +127,7 @@ export const AIRLINE_PROGRAMS = [
         tqp: "A",
       });
       if (tripType === "roundtrip" && returnDate) p.set("r", returnDate);
+      if (nonstop) p.set("ns", "1");
       return `https://www.united.com/en/us/fsr/choose-flights?${p}`;
     },
   },
@@ -142,7 +143,7 @@ export const AIRLINE_PROGRAMS = [
       capitalone: { ratio: 1, time: "Instant" },
       bilt: { ratio: 1, time: "Instant" },
     },
-    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers }) => {
+    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers, nonstop }) => {
       const p = new URLSearchParams({
         org0: origin,
         dest0: destination,
@@ -160,6 +161,7 @@ export const AIRLINE_PROGRAMS = [
         p.set("dest1", origin);
         p.set("departureDate1", returnDate);
       }
+      if (nonstop) p.set("isNonStop", "true");
       return `https://www.aircanada.com/aeroplan/redeem/availability/outbound?${p}`;
     },
   },
@@ -173,7 +175,7 @@ export const AIRLINE_PROGRAMS = [
     transfers: {
       bilt: { ratio: 1, time: "Instant" },
     },
-    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers }) => {
+    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers, nonstop }) => {
       const p = new URLSearchParams({
         A: String(passengers),
         C: "0",
@@ -185,6 +187,7 @@ export const AIRLINE_PROGRAMS = [
         ShoppingMethod: "onlineaward",
       });
       if (tripType === "roundtrip" && returnDate) p.set("DD", returnDate);
+      if (nonstop) p.set("NS", "true");
       return `https://www.alaskaair.com/search/results?${p}`;
     },
   },
@@ -200,7 +203,7 @@ export const AIRLINE_PROGRAMS = [
       capitalone: { ratio: 1, time: "Instant" },
       bilt: { ratio: 1, time: "Instant" },
     },
-    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers, cabin }) => {
+    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers, cabin, nonstop }) => {
       const p = new URLSearchParams({
         origin,
         destination,
@@ -210,6 +213,7 @@ export const AIRLINE_PROGRAMS = [
         cabin: cabin === "Business" ? "UPPER" : "ECONOMY",
       });
       if (tripType === "roundtrip" && returnDate) p.set("returnDate", returnDate);
+      if (nonstop) p.set("nonstop", "true");
       return `https://www.virginatlantic.com/flight-search/search-results?${p}`;
     },
   },
@@ -225,7 +229,7 @@ export const AIRLINE_PROGRAMS = [
       capitalone: { ratio: 1, time: "Instant" },
       bilt: { ratio: 1, time: "Instant" },
     },
-    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers, cabin }) => {
+    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers, cabin, nonstop }) => {
       const d1 = date.replace(/-/g, "");
       let connections = `${origin}:A:${d1}>${destination}:A`;
       if (tripType === "roundtrip" && returnDate) {
@@ -238,6 +242,7 @@ export const AIRLINE_PROGRAMS = [
         pax: `${passengers}:0:0:0:0:0:0:0`,
         connections,
       });
+      if (nonstop) p.set("directFlights", "true");
       return `https://www.airfrance.us/search/offers?${p}`;
     },
   },

@@ -72,7 +72,7 @@ export function getPlaceSuggestions(query = "", airports = AIRPORTS) {
  * Builds a Google Flights URL for quick cash fare comparison.
  */
 export function buildGoogleFlightsUrl(
-  { origin, destination, date, returnDate, tripType, cabin },
+  { origin, destination, date, returnDate, tripType, cabin, nonstop = false },
   airports = AIRPORTS
 ) {
   const o = resolvePrimaryAirportCode(origin, airports);
@@ -82,6 +82,7 @@ export function buildGoogleFlightsUrl(
   if (date) q += ` on ${date}`;
   if (tripType === "roundtrip" && returnDate) q += ` returning ${returnDate}`;
   if (cabin === "Business") q += " business class";
+  if (nonstop) q += " nonstop";
   return `https://www.google.com/travel/flights?q=${encodeURIComponent(q)}`;
 }
 
@@ -97,6 +98,7 @@ export function buildProgramLinks(
     tripType = "roundtrip",
     passengers = 1,
     cabin = "Economy",
+    nonstop = false,
     alliance = "all",
     cards = [],
   } = {},
@@ -132,6 +134,7 @@ export function buildProgramLinks(
             tripType,
             passengers: pax,
             cabin,
+            nonstop,
           })
         : prog.buildUrl({
             origin: o || "JFK",
@@ -141,6 +144,7 @@ export function buildProgramLinks(
             tripType,
             passengers: pax,
             cabin,
+            nonstop,
           });
 
       return {

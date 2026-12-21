@@ -87,3 +87,26 @@ test("full airports.json dataset loads and ranks exact IATA match first", () => 
   const groups = getPlaceSuggestions("ege", fullAirports);
   assert.equal(groups[0].airports[0].code, "EGE");
 });
+
+test("nonstop toggle appends nonstop params to airline and Google Flights URLs", () => {
+  const programs = buildProgramLinks({
+    origin: "JFK",
+    destination: "EGE",
+    date: "2027-01-15",
+    tripType: "oneway",
+    nonstop: true,
+    cards: ["chase", "bilt"],
+  });
+  assert.match(programs.find((p) => p.id === "united").url, /ns=1/);
+  assert.match(programs.find((p) => p.id === "alaska").url, /NS=true/);
+  assert.match(programs.find((p) => p.id === "aeroplan").url, /isNonStop=true/);
+
+  const gf = buildGoogleFlightsUrl({
+    origin: "JFK",
+    destination: "EGE",
+    date: "2027-01-15",
+    tripType: "oneway",
+    nonstop: true,
+  });
+  assert.match(decodeURIComponent(gf), /nonstop$/);
+});
