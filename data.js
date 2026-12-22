@@ -300,7 +300,7 @@ export const AIRLINE_PROGRAMS = [
       capitalone: { ratio: 1, time: "1-2 days" },
       bilt: { ratio: 1, time: "Instant" },
     },
-    buildUrl: () => "https://www.cathaypacific.com/cx/en_US/book-a-trip/redeem-flights/redeem-flight-tickets.html",
+    buildUrl: () => "https://www.cathaypacific.com/cx/en_US.html",
   },
   {
     id: "qatar",
@@ -313,7 +313,8 @@ export const AIRLINE_PROGRAMS = [
       capitalone: { ratio: 1, time: "Instant" },
       bilt: { ratio: 1, time: "Instant" },
     },
-    buildUrl: () => "https://www.qatarairways.com/en-us/Privilege-Club/redeem-avios.html",
+    buildUrl: () =>
+      "https://www.qatarairways.com/en-us/Privilege-Club/postLogin/dashboardqrpcuser/award-flight-finder.html",
   },
   {
     id: "iberia",
@@ -326,7 +327,7 @@ export const AIRLINE_PROGRAMS = [
       chase: { ratio: 1, time: "Instant" },
       bilt: { ratio: 1, time: "Instant" },
     },
-    buildUrl: () => "https://www.iberia.com/us/avios/",
+    buildUrl: () => "https://www.iberia.com/us/",
   },
   {
     id: "turkish",
@@ -339,7 +340,7 @@ export const AIRLINE_PROGRAMS = [
       capitalone: { ratio: 1, time: "1-2 days" },
       bilt: { ratio: 1, time: "Instant" },
     },
-    buildUrl: () => "https://www.turkishairlines.com/en-us/miles-and-smiles/awards/",
+    buildUrl: () => "https://www.turkishairlines.com/en-us/miles-and-smiles/book-award-tickets/",
   },
   {
     id: "jal",
@@ -352,7 +353,7 @@ export const AIRLINE_PROGRAMS = [
       bilt: { ratio: 1, time: "Instant" },
       capitalone: { ratio: 0.75, ratioLabel: "2:1.5", time: "1-2 days" },
     },
-    buildUrl: () => "https://www.jal.co.jp/jp/en/jalmile/use/jal/inter/",
+    buildUrl: () => "https://www.jal.co.jp/ar/en/",
   },
   {
     id: "jetblue",
@@ -391,23 +392,13 @@ export const AIRLINE_PROGRAMS = [
     code: "WN",
     name: "Southwest Rapid Rewards",
     alliance: "None",
-    prefilled: true,
+    prefilled: false,
     loginRequired: false,
     transfers: {
       chase: { ratio: 1, time: "Instant" },
       bilt: { ratio: 1, time: "Instant" },
     },
-    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers }) => {
-      const p = new URLSearchParams({
-        originationAirportCode: origin,
-        destinationAirportCode: destination,
-        departureDate: date,
-        adultPassengersCount: String(passengers),
-        tripType: tripType === "roundtrip" ? "roundtrip" : "oneway",
-        fareType: "POINTS",
-      });
-      if (tripType === "roundtrip" && returnDate) p.set("returnDate", returnDate);
-      return `https://www.southwest.com/air/booking/select-depart.html?${p}`;
-    },
+    // shortcut: Southwest's /select-depart deep-link returns "Unavailable" fares unless started from /air/booking/.
+    buildUrl: () => "https://www.southwest.com/air/booking/",
   },
 ];

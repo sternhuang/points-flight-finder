@@ -8,7 +8,7 @@
   const host = location.hostname;
   const wantNonstop =
     Boolean(search.nonstop) ||
-    /[?&](?:ns=1|NS=true|isNonStop=true|nonstop=true|directFlights=true)\b/i.test(location.href);
+    /[?&](?:ns=1|NS=true|isNonStop=true|nonstop=true|directFlights=true|directOnly=true)\b/i.test(location.href);
 
   function parseNumberWithK(raw) {
     if (!raw) return 0;
@@ -146,6 +146,41 @@
       note: wantNonstop
         ? "Virgin Atlantic nonstop award (round-trip/person)"
         : "Virgin Atlantic live award (round-trip/person)",
+    };
+  }
+
+  function parseJetBlue() {
+    const rows = [...document.querySelectorAll("div.flight-result-item__main")];
+    if (rows.length === 0) return null;
+
+    const matches = [];
+    for (const row of rows) {
+      if (wantNonstop && !isNonstopText(row.innerText || "")) continue;
+      const bundles = [...row.querySelectorAll("cb-bundle-price")];
+      for (const b of bundles) {
+        const ptsText = b.querySelector(".cb-bundle-price__price")?.innerText || "";
+        const taxText = b.querySelector(".cb-bundle-price__tax")?.innerText || "";
+        const miles = parseNumberWithK(ptsText);
+        if (miles < 1000) continue;
+        const taxMatch = taxText.match(/\$\s*(\d+(?:,\d{3})*(?:\.\d{2})?)/);
+        matches.push({
+          miles,
+          taxesUsd: taxMatch ? Math.round(Number(taxMatch[1].replace(/,/g, ""))) : 0,
+        });
+      }
+    }
+    if (matches.length === 0) {
+      return wantNonstop
+        ? { miles: 0, note: "No nonstop awards found on JetBlue (only connecting flights)" }
+        : null;
+    }
+    matches.sort((a, b) => a.miles - b.miles || a.taxesUsd - b.taxesUsd);
+    return {
+      miles: matches[0].miles,
+      taxesUsd: matches[0].taxesUsd,
+      note: wantNonstop
+        ? "JetBlue nonstop award (one-way/person)"
+        : "JetBlue live award (one-way/person)",
     };
   }
 
@@ -317,6 +352,7 @@
     else if (host.includes("aircanada.com")) parsed = parseAeroplan();
     else if (host.includes("virginatlantic.com")) parsed = parseVirgin();
     else if (host.includes("alaskaair.com")) parsed = parseAlaska();
+    else if (host.includes("jetblue.com")) parsed = parseJetBlue();
     else if (host.includes("britishairways.com")) parsed = handleBritishAirways();
     else parsed = parseGeneric();
 

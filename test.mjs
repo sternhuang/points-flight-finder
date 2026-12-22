@@ -175,7 +175,8 @@ test("supports Tier 1 partners, JetBlue/Southwest pre-filled URLs, and non-1:1 t
   });
   const sw = chase.find((p) => p.id === "southwest");
   assert.ok(sw);
-  assert.match(sw.url, /fareType=POINTS/);
+  assert.equal(sw.url, "https://www.southwest.com/air/booking/");
+  assert.equal(sw.prefilled, false);
 });
 
 test("skips mileage programs toggled off in disabledPrograms", () => {
