@@ -7,6 +7,86 @@
   const search = target.search || {};
   const host = location.hostname;
 
+  function parseNumberWithK(raw) {
+    if (!raw) return 0;
+    const cleaned = raw.trim().replace(/,/g, "");
+    const m = cleaned.match(/^(\d+(?:\.\d+)?)\s*k$/i);
+    if (m) return Math.round(Number(m[1]) * 1000);
+    const n = Number(cleaned.replace(/[^\d.]/g, ""));
+    return Number.isFinite(n) ? Math.round(n) : 0;
+  }
+
+  function parseUnited() {
+    const cards = [...document.querySelectorAll('[class*="PriceCard-styles__priceContainer"]')];
+    const matches = [];
+    for (const card of cards) {
+      const milesText = card.querySelector('[class*="PriceCard-styles__milesContainer"]')?.innerText || "";
+      const moneyText = card.querySelector('[class*="PriceCard-styles__moneyContainer"]')?.innerText || "";
+      const milesMatch = milesText.match(/(\d+(?:\.\d+)?\s*k|\d{1,3}(?:,\d{3})+)/i);
+      if (!milesMatch) continue;
+      const miles = parseNumberWithK(milesMatch[1]);
+      const taxMatch = moneyText.match(/\$\s*(\d+(?:,\d{3})*(?:\.\d{2})?)/);
+      if (miles >= 5000) {
+        matches.push({
+          miles,
+          taxesUsd: taxMatch ? Math.round(Number(taxMatch[1].replace(/,/g, ""))) : 0,
+        });
+      }
+    }
+    if (matches.length === 0) return null;
+    matches.sort((a, b) => a.miles - b.miles || a.taxesUsd - b.taxesUsd);
+    return {
+      miles: matches[0].miles,
+      taxesUsd: matches[0].taxesUsd,
+      note: "United live award (one-way/person, verify cabin in tab)",
+    };
+  }
+
+  function parseAeroplan() {
+    const widgets = [...document.querySelectorAll("kilo-price-with-points")];
+    const matches = [];
+    for (const w of widgets) {
+      const ptsText = w.querySelector(".points span.points-total")?.innerText || "";
+      const cashText = w.querySelector(".remaining-cash kilo-price span")?.innerText || w.innerText || "";
+      const miles = parseNumberWithK(ptsText);
+      if (miles < 5000) continue;
+      const taxMatch = cashText.match(/\$\s*(\d+(?:,\d{3})*(?:\.\d{2})?)/);
+      matches.push({
+        miles,
+        taxesUsd: taxMatch ? Math.round(Number(taxMatch[1].replace(/,/g, ""))) : 0,
+      });
+    }
+    if (matches.length === 0) return null;
+    matches.sort((a, b) => a.miles - b.miles || a.taxesUsd - b.taxesUsd);
+    return {
+      miles: matches[0].miles,
+      taxesUsd: matches[0].taxesUsd,
+      note: "Aeroplan live award (each way; tax shown in CA$)",
+    };
+  }
+
+  function parseVirgin() {
+    const displays = [...document.querySelectorAll('div[data-cy="price-display"]')];
+    const matches = [];
+    for (const el of displays) {
+      const ptsText = el.querySelector("span.points-component")?.innerText || "";
+      const miles = parseNumberWithK(ptsText);
+      if (miles < 5000) continue;
+      const taxMatch = (el.innerText || "").match(/\+\s*(?:US|UK|£|\$)?\$?\s*(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+      matches.push({
+        miles,
+        taxesUsd: taxMatch ? Math.round(Number(taxMatch[1].replace(/,/g, ""))) : 0,
+      });
+    }
+    if (matches.length === 0) return null;
+    matches.sort((a, b) => a.miles - b.miles || a.taxesUsd - b.taxesUsd);
+    return {
+      miles: matches[0].miles,
+      taxesUsd: matches[0].taxesUsd,
+      note: "Virgin Atlantic live award (round-trip/person)",
+    };
+  }
+
   function parseAlaska() {
     const cells = [...document.querySelectorAll(".fare-cell.price-cell")];
     const matches = [];
@@ -36,7 +116,6 @@
   }
 
   function handleBritishAirways() {
-    // Step 2: Price Quote page already loaded
     const rows = [...document.querySelectorAll('[id^="priceoptionrow"]')];
     if (rows.length > 0) {
       const matches = [];
@@ -59,7 +138,6 @@
       }
     }
 
-    // Search form: pre-fill fields so user only needs to verify & click Get flights
     const depEl = document.querySelector("#departurePoint");
     const destEl = document.querySelector("#destinationPoint");
     if (depEl && destEl && !depEl.dataset.pffFilled) {
@@ -101,6 +179,9 @@
     if (/must be signed-in to see flight results with miles/i.test(text)) {
       return { miles: 0, note: "United MileagePlus login required — click View tab" };
     }
+    if (host.includes("singaporeair") && /miles balance is insufficient|redemption ineligible/i.test(text)) {
+      return { miles: 0, note: "KrisFlyer blocks award searches with 0 miles balance" };
+    }
     if (host.includes("airfrance") && /\/search\/flights\//.test(url) && !/\b(?:miles|flying blue)\b/i.test(text)) {
       return { miles: 0, note: "Air France fell back to cash — sign into Flying Blue in tab" };
     }
@@ -139,9 +220,12 @@
     };
   }
 
-  for (let attempt = 0; attempt < 14; attempt++) {
+  for (let attempt = 0; attempt < 15; attempt++) {
     let parsed = null;
-    if (host.includes("alaskaair.com")) parsed = parseAlaska();
+    if (host.includes("united.com")) parsed = parseUnited();
+    else if (host.includes("aircanada.com")) parsed = parseAeroplan();
+    else if (host.includes("virginatlantic.com")) parsed = parseVirgin();
+    else if (host.includes("alaskaair.com")) parsed = parseAlaska();
     else if (host.includes("britishairways.com")) parsed = handleBritishAirways();
 
     if (!parsed) parsed = parseGeneric();
