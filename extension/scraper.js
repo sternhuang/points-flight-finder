@@ -18,14 +18,21 @@
   }
 
   function isNonstopText(text) {
-    return /\b(?:non-?stop|direct)\b/i.test(text) && !/\b[1-9]\s*stops?\b/i.test(text);
+    return (
+      /\b(?:non-?stop|direct)\b/i.test(text) &&
+      !/\b(?:[1-9]\s*stops?|[1-9]\s*changes?|multiple flights)\b/i.test(text)
+    );
   }
 
-  function findFlightRowText(el) {
+  function findFlightRowText(el, preferredSelector) {
+    if (preferredSelector) {
+      const container = el.closest(preferredSelector);
+      if (container) return container.innerText || "";
+    }
     let node = el.parentElement;
     for (let depth = 0; depth < 8 && node && node !== document.body; depth++) {
       const txt = node.innerText || "";
-      if (/\b(?:non-?stop|direct|[1-9]\s*stops?)\b/i.test(txt) && txt.length < 1500) {
+      if (/\b(?:non-?stop|direct|[1-9]\s*stops?|[1-9]\s*changes?|multiple flights)\b/i.test(txt) && txt.length < 1500) {
         return txt;
       }
       node = node.parentElement;
@@ -40,7 +47,7 @@
     const matches = [];
     for (const card of cards) {
       if (wantNonstop) {
-        const rowText = findFlightRowText(card);
+        const rowText = findFlightRowText(card, 'div[role="row"][class*="ResultRow-styles__resultRow"]');
         if (!isNonstopText(rowText)) continue;
       }
       const milesText = card.querySelector('[class*="PriceCard-styles__milesContainer"]')?.innerText || "";
@@ -147,7 +154,7 @@
     const matches = [];
     for (const cell of cells) {
       if (wantNonstop) {
-        const rowText = findFlightRowText(cell);
+        const rowText = findFlightRowText(cell, "div.flight-card-content");
         if (!isNonstopText(rowText)) continue;
       }
       const txt = cell.innerText || "";
