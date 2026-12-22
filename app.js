@@ -309,7 +309,7 @@ function launchAllPartners() {
 
   if (extensionConnected) {
     for (const p of programs) {
-      quotes.set(p.id, { ...(quotes.get(p.id) || {}), status: "Searching in background tab..." });
+      quotes.set(p.id, { miles: 0, taxesUsd: 0, status: "Searching in background tab..." });
     }
     renderPrograms();
     window.postMessage(
@@ -358,8 +358,8 @@ window.addEventListener("message", (event) => {
     const { programId, miles, taxesUsd, status, tabId } = event.data;
     const prev = quotes.get(programId) || {};
     quotes.set(programId, {
-      miles: miles || prev.miles || 0,
-      taxesUsd: taxesUsd ?? prev.taxesUsd ?? 0,
+      miles: miles !== undefined ? miles : prev.miles || 0,
+      taxesUsd: taxesUsd !== undefined ? taxesUsd : prev.taxesUsd || 0,
       status: status || "",
       tabId: tabId || prev.tabId,
     });

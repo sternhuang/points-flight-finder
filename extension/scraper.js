@@ -5,6 +5,7 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const target = window.__PFF_TARGET || {};
   const search = target.search || {};
+  const wantNonstop = Boolean(search.nonstop);
   const host = location.hostname;
 
   function parseNumberWithK(raw) {
@@ -16,10 +17,32 @@
     return Number.isFinite(n) ? Math.round(n) : 0;
   }
 
+  function isNonstopText(text) {
+    return /\b(?:non-?stop|direct)\b/i.test(text) && !/\b[1-9]\s*stops?\b/i.test(text);
+  }
+
+  function findFlightRowText(el) {
+    let node = el.parentElement;
+    for (let depth = 0; depth < 8 && node && node !== document.body; depth++) {
+      const txt = node.innerText || "";
+      if (/\b(?:non-?stop|direct|[1-9]\s*stops?)\b/i.test(txt) && txt.length < 1500) {
+        return txt;
+      }
+      node = node.parentElement;
+    }
+    return "";
+  }
+
   function parseUnited() {
     const cards = [...document.querySelectorAll('[class*="PriceCard-styles__priceContainer"]')];
+    if (cards.length === 0) return null;
+
     const matches = [];
     for (const card of cards) {
+      if (wantNonstop) {
+        const rowText = findFlightRowText(card);
+        if (!isNonstopText(rowText)) continue;
+      }
       const milesText = card.querySelector('[class*="PriceCard-styles__milesContainer"]')?.innerText || "";
       const moneyText = card.querySelector('[class*="PriceCard-styles__moneyContainer"]')?.innerText || "";
       const milesMatch = milesText.match(/(\d+(?:\.\d+)?\s*k|\d{1,3}(?:,\d{3})+)/i);
@@ -33,64 +56,100 @@
         });
       }
     }
-    if (matches.length === 0) return null;
+    if (matches.length === 0) {
+      return wantNonstop
+        ? { miles: 0, note: "No nonstop awards found on United (only connecting flights)" }
+        : null;
+    }
     matches.sort((a, b) => a.miles - b.miles || a.taxesUsd - b.taxesUsd);
     return {
       miles: matches[0].miles,
       taxesUsd: matches[0].taxesUsd,
-      note: "United live award (one-way/person, verify cabin in tab)",
+      note: wantNonstop
+        ? "United nonstop award (one-way/person)"
+        : "United live award (one-way/person, verify cabin in tab)",
     };
   }
 
   function parseAeroplan() {
-    const widgets = [...document.querySelectorAll("kilo-price-with-points")];
+    const rows = [...document.querySelectorAll("div.upsell-row")];
+    if (rows.length === 0) return null;
+
     const matches = [];
-    for (const w of widgets) {
-      const ptsText = w.querySelector(".points span.points-total")?.innerText || "";
-      const cashText = w.querySelector(".remaining-cash kilo-price span")?.innerText || w.innerText || "";
-      const miles = parseNumberWithK(ptsText);
-      if (miles < 5000) continue;
-      const taxMatch = cashText.match(/\$\s*(\d+(?:,\d{3})*(?:\.\d{2})?)/);
-      matches.push({
-        miles,
-        taxesUsd: taxMatch ? Math.round(Number(taxMatch[1].replace(/,/g, ""))) : 0,
-      });
+    for (const row of rows) {
+      if (wantNonstop && !isNonstopText(row.innerText || "")) continue;
+      const widgets = [...row.querySelectorAll("kilo-price-with-points")];
+      for (const w of widgets) {
+        const ptsText = w.querySelector(".points span.points-total")?.innerText || "";
+        const cashText = w.querySelector(".remaining-cash kilo-price span")?.innerText || w.innerText || "";
+        const miles = parseNumberWithK(ptsText);
+        if (miles < 5000) continue;
+        const taxMatch = cashText.match(/\$\s*(\d+(?:,\d{3})*(?:\.\d{2})?)/);
+        matches.push({
+          miles,
+          taxesUsd: taxMatch ? Math.round(Number(taxMatch[1].replace(/,/g, ""))) : 0,
+        });
+      }
     }
-    if (matches.length === 0) return null;
+    if (matches.length === 0) {
+      return wantNonstop
+        ? { miles: 0, note: "No nonstop awards found on Aeroplan (only connecting flights)" }
+        : null;
+    }
     matches.sort((a, b) => a.miles - b.miles || a.taxesUsd - b.taxesUsd);
     return {
       miles: matches[0].miles,
       taxesUsd: matches[0].taxesUsd,
-      note: "Aeroplan live award (each way; tax shown in CA$)",
+      note: wantNonstop
+        ? "Aeroplan nonstop award (each way; tax in CA$)"
+        : "Aeroplan live award (each way; tax shown in CA$)",
     };
   }
 
   function parseVirgin() {
-    const displays = [...document.querySelectorAll('div[data-cy="price-display"]')];
+    const cards = [...document.querySelectorAll('article[data-testid="flight-card"]')];
+    if (cards.length === 0) return null;
+
     const matches = [];
-    for (const el of displays) {
-      const ptsText = el.querySelector("span.points-component")?.innerText || "";
-      const miles = parseNumberWithK(ptsText);
-      if (miles < 5000) continue;
-      const taxMatch = (el.innerText || "").match(/\+\s*(?:US|UK|£|\$)?\$?\s*(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
-      matches.push({
-        miles,
-        taxesUsd: taxMatch ? Math.round(Number(taxMatch[1].replace(/,/g, ""))) : 0,
-      });
+    for (const card of cards) {
+      if (wantNonstop && !isNonstopText(card.innerText || "")) continue;
+      const displays = [...card.querySelectorAll('div[data-cy="price-display"]')];
+      for (const el of displays) {
+        const ptsText = el.querySelector("span.points-component")?.innerText || "";
+        const miles = parseNumberWithK(ptsText);
+        if (miles < 5000) continue;
+        const taxMatch = (el.innerText || "").match(/\+\s*(?:US|UK|£|\$)?\$?\s*(\d+(?:,\d{3})*(?:\.\d{2})?)/i);
+        matches.push({
+          miles,
+          taxesUsd: taxMatch ? Math.round(Number(taxMatch[1].replace(/,/g, ""))) : 0,
+        });
+      }
     }
-    if (matches.length === 0) return null;
+    if (matches.length === 0) {
+      return wantNonstop
+        ? { miles: 0, note: "No nonstop awards found on Virgin (only connecting flights)" }
+        : null;
+    }
     matches.sort((a, b) => a.miles - b.miles || a.taxesUsd - b.taxesUsd);
     return {
       miles: matches[0].miles,
       taxesUsd: matches[0].taxesUsd,
-      note: "Virgin Atlantic live award (round-trip/person)",
+      note: wantNonstop
+        ? "Virgin Atlantic nonstop award (round-trip/person)"
+        : "Virgin Atlantic live award (round-trip/person)",
     };
   }
 
   function parseAlaska() {
     const cells = [...document.querySelectorAll(".fare-cell.price-cell")];
+    if (cells.length === 0) return null;
+
     const matches = [];
     for (const cell of cells) {
+      if (wantNonstop) {
+        const rowText = findFlightRowText(cell);
+        if (!isNonstopText(rowText)) continue;
+      }
       const txt = cell.innerText || "";
       const m = txt.match(/(\d+(?:\.\d+)?)\s*k\s*points?\s*\+\s*\$\s*(\d+(?:,\d{3})*)/i);
       if (m) {
@@ -100,12 +159,18 @@
         });
       }
     }
-    if (matches.length === 0) return null;
+    if (matches.length === 0) {
+      return wantNonstop
+        ? { miles: 0, note: "No nonstop awards found on Alaska (only connecting flights)" }
+        : null;
+    }
     matches.sort((a, b) => a.miles - b.miles || a.taxesUsd - b.taxesUsd);
     return {
       miles: matches[0].miles,
       taxesUsd: matches[0].taxesUsd,
-      note: "Alaska live award (lowest visible cabin)",
+      note: wantNonstop
+        ? "Alaska nonstop award (lowest visible cabin)"
+        : "Alaska live award (lowest visible cabin)",
     };
   }
 
@@ -189,6 +254,9 @@
       return { miles: 0, note: "Verification or block detected — click View tab" };
     }
 
+    // Don't guess miles via generic regex when nonstop-only is requested on an unrecognized layout
+    if (wantNonstop) return null;
+
     const matches = [];
     const patterns = [
       /\b(\d{1,3}(?:,\d{3})+)\s*(?:miles|pts|points|avios|kris ?flyer)/gi,
@@ -233,5 +301,10 @@
     await sleep(1000);
   }
 
-  return { miles: 0, note: "No award quote detected automatically — click View tab" };
+  return {
+    miles: 0,
+    note: wantNonstop
+      ? "No nonstop awards detected — click View tab to verify"
+      : "No award quote detected automatically — click View tab",
+  };
 })();
