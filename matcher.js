@@ -101,6 +101,7 @@ export function buildProgramLinks(
     nonstop = false,
     alliance = "all",
     cards = [],
+    disabledPrograms = [],
   } = {},
   programs = AIRLINE_PROGRAMS,
   airports = AIRPORTS
@@ -108,10 +109,12 @@ export function buildProgramLinks(
   const o = resolvePrimaryAirportCode(origin, airports);
   const d = resolvePrimaryAirportCode(destination, airports);
   const allowedCards = cards.length > 0 ? new Set(cards) : new Set(Object.keys(CARD_PROGRAMS));
+  const disabledSet = new Set(disabledPrograms);
   const pax = Math.max(1, Number(passengers) || 1);
   const hasRoute = Boolean(o && d && date);
 
   return programs
+    .filter((prog) => !disabledSet.has(prog.id))
     .filter((prog) => alliance === "all" || prog.alliance === alliance)
     .map((prog) => {
       const matchingCards = Object.entries(prog.transfers)

@@ -177,3 +177,17 @@ test("supports Tier 1 partners, JetBlue/Southwest pre-filled URLs, and non-1:1 t
   assert.ok(sw);
   assert.match(sw.url, /fareType=POINTS/);
 });
+
+test("skips mileage programs toggled off in disabledPrograms", () => {
+  const filtered = buildProgramLinks({
+    origin: "JFK",
+    destination: "LHR",
+    date: "2027-02-10",
+    cards: ["chase", "capitalone", "bilt"],
+    disabledPrograms: ["flyingblue", "lifemiles", "krisflyer"],
+  });
+  assert.equal(filtered.find((p) => p.id === "flyingblue"), undefined);
+  assert.equal(filtered.find((p) => p.id === "lifemiles"), undefined);
+  assert.equal(filtered.find((p) => p.id === "krisflyer"), undefined);
+  assert.ok(filtered.find((p) => p.id === "united"));
+});

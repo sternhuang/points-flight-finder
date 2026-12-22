@@ -160,29 +160,45 @@
         </div>
       </section>
 
-      <section class="results-section">
-        <div class="results-header">
-          <div>
-            <h2 id="results-title">Transfer partner search engines</h2>
-            <p id="results-subtitle" class="results-subtitle"></p>
+      <div class="workspace-grid">
+        <aside class="programs-sidebar" aria-label="Mileage programs">
+          <div class="sidebar-header">
+            <div>
+              <h2>Mileage programs</h2>
+              <p id="sidebar-count" class="sidebar-sub"></p>
+            </div>
           </div>
-          <div class="header-actions">
-            <button type="button" id="clear-quotes-btn" class="text-btn">Clear quotes</button>
+          <div class="sidebar-quick-actions">
+            <button type="button" id="enable-all-btn" class="mini-btn">Enable all</button>
+            <button type="button" id="nologin-only-btn" class="mini-btn">No-login only</button>
           </div>
-        </div>
+          <div id="sidebar-programs" class="sidebar-groups"></div>
+        </aside>
 
-        <div id="results" class="flight-list"></div>
+        <section class="results-section">
+          <div class="results-header">
+            <div>
+              <h2 id="results-title">Transfer partner search engines</h2>
+              <p id="results-subtitle" class="results-subtitle"></p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="clear-quotes-btn" class="text-btn">Clear quotes</button>
+            </div>
+          </div>
 
-        <details class="ext-help">
-          <summary>Want automatic price fetching in your own browser? Load the free local Chrome extension</summary>
-          <ol>
-            <li>Clone or pull this repo locally (<code>git pull</code>).</li>
-            <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>) and enable <strong>Developer mode</strong>.</li>
-            <li>Click <strong>Load unpacked</strong> and select the <code>extension/</code> folder in this repo.</li>
-            <li>Refresh this page — the badge will turn green (<strong>Extension connected</strong>). Clicking <strong>Search all partners</strong> will open background tabs using your existing airline logins and fill the miles &amp; taxes column automatically.</li>
-          </ol>
-        </details>
-      </section>
+          <div id="results" class="flight-list"></div>
+
+          <details class="ext-help">
+            <summary>Want automatic price fetching in your own browser? Load the free local Chrome extension</summary>
+            <ol>
+              <li>Clone or pull this repo locally (<code>git pull</code>).</li>
+              <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>) and enable <strong>Developer mode</strong>.</li>
+              <li>Click <strong>Load unpacked</strong> and select the <code>extension/</code> folder in this repo.</li>
+              <li>Refresh this page — the badge will turn green (<strong>Extension connected</strong>). Clicking <strong>Search all partners</strong> will open background tabs using your existing airline logins and fill the miles &amp; taxes column automatically.</li>
+            </ol>
+          </details>
+        </section>
+      </div>
     </main>
 
     <script type="module" src="app.js"></script>

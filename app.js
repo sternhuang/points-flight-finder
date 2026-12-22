@@ -22,13 +22,36 @@ const clearQuotesBtn = document.getElementById("clear-quotes-btn");
 const resultsTitleEl = document.getElementById("results-title");
 const resultsSubtitleEl = document.getElementById("results-subtitle");
 const resultsEl = document.getElementById("results");
+const sidebarProgramsEl = document.getElementById("sidebar-programs");
+const sidebarCountEl = document.getElementById("sidebar-count");
+const enableAllBtn = document.getElementById("enable-all-btn");
+const noLoginOnlyBtn = document.getElementById("nologin-only-btn");
 
+const DISABLED_STORAGE_KEY = "pff_disabled_programs";
 const selectedCards = new Set(Object.keys(CARD_PROGRAMS));
+const disabledPrograms = new Set(loadDisabledPrograms());
 const quotes = new Map(); // programId -> { miles, taxesUsd, status, tabId }
 let extensionConnected = false;
 let nonstopOnly = false;
 let allAirports = AIRPORTS;
 let datePicker = null;
+
+function loadDisabledPrograms() {
+  try {
+    const raw = localStorage.getItem(DISABLED_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveDisabledPrograms() {
+  try {
+    localStorage.setItem(DISABLED_STORAGE_KEY, JSON.stringify([...disabledPrograms]));
+  } catch {
+    // Ignore storage quota / private-mode errors
+  }
+}
 
 async function loadFullAirports() {
   try {
@@ -185,7 +208,46 @@ function getSearchParams() {
     nonstop: nonstopOnly,
     alliance: allianceEl.value,
     cards: [...selectedCards],
+    disabledPrograms: [...disabledPrograms],
   };
+}
+
+function renderSidebar() {
+  const noLogin = AIRLINE_PROGRAMS.filter((p) => !p.loginRequired);
+  const loginReq = AIRLINE_PROGRAMS.filter((p) => p.loginRequired);
+  const enabledCount = AIRLINE_PROGRAMS.length - disabledPrograms.size;
+  sidebarCountEl.textContent = `${enabledCount} of ${AIRLINE_PROGRAMS.length} enabled (saved locally)`;
+
+  const renderGroup = (title, dotClass, list) => `
+    <div class="sidebar-group">
+      <div class="sidebar-group-title"><span class="status-dot ${dotClass}"></span>${title} (${list.length})</div>
+      ${list
+        .map((p) => {
+          const enabled = !disabledPrograms.has(p.id);
+          return `
+          <label class="sidebar-item${enabled ? "" : " skipped"}">
+            <input type="checkbox" data-sidebar-program="${esc(p.id)}" ${enabled ? "checked" : ""} />
+            <span>${esc(p.name)}</span>
+            <span class="sidebar-code">${esc(p.code)}</span>
+          </label>`;
+        })
+        .join("")}
+    </div>`;
+
+  sidebarProgramsEl.innerHTML =
+    renderGroup("No login required", "open", noLogin) +
+    renderGroup("Login required", "login", loginReq);
+
+  sidebarProgramsEl.querySelectorAll("input[data-sidebar-program]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const id = cb.dataset.sidebarProgram;
+      if (cb.checked) disabledPrograms.delete(id);
+      else disabledPrograms.add(id);
+      saveDisabledPrograms();
+      renderSidebar();
+      renderPrograms();
+    });
+  });
 }
 
 function syncExtensionBadge() {
@@ -209,6 +271,13 @@ function renderPrograms() {
 
   const programs = buildProgramLinks(params, AIRLINE_PROGRAMS, allAirports);
   const cashPrice = Number(cashPriceEl.value) || 0;
+
+  if (programs.length === 0) {
+    resultsTitleEl.textContent = "0 transfer partners";
+    resultsSubtitleEl.textContent = "Enable at least one mileage program in the sidebar or adjust your filters.";
+    resultsEl.innerHTML = `<div class="empty-state">All matching mileage programs are toggled off in the sidebar.</div>`;
+    return;
+  }
 
   // Sort programs with entered/scraped quotes (lowest points) to the top
   programs.sort((a, b) => {
@@ -432,8 +501,26 @@ nonstopToggleEl.addEventListener("click", () => {
   renderPrograms();
 });
 
+enableAllBtn.addEventListener("click", () => {
+  disabledPrograms.clear();
+  saveDisabledPrograms();
+  renderSidebar();
+  renderPrograms();
+});
+
+noLoginOnlyBtn.addEventListener("click", () => {
+  disabledPrograms.clear();
+  for (const p of AIRLINE_PROGRAMS) {
+    if (p.loginRequired) disabledPrograms.add(p.id);
+  }
+  saveDisabledPrograms();
+  renderSidebar();
+  renderPrograms();
+});
+
 initControls();
 loadFullAirports();
+renderSidebar();
 syncExtensionBadge();
 renderPrograms();
 // Ping extension in case bridge loaded before app.js
