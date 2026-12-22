@@ -5,8 +5,10 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const target = window.__PFF_TARGET || {};
   const search = target.search || {};
-  const wantNonstop = Boolean(search.nonstop);
   const host = location.hostname;
+  const wantNonstop =
+    Boolean(search.nonstop) ||
+    /[?&](?:ns=1|NS=true|isNonStop=true|nonstop=true|directFlights=true)\b/i.test(location.href);
 
   function parseNumberWithK(raw) {
     if (!raw) return 0;
@@ -158,7 +160,7 @@
         if (!isNonstopText(rowText)) continue;
       }
       const txt = cell.innerText || "";
-      const m = txt.match(/(\d+(?:\.\d+)?)\s*k\s*points?\s*\+\s*\$\s*(\d+(?:,\d{3})*)/i);
+      const m = txt.match(/(\d+(?:\.\d+)?)\s*k\s*(?:points?|pts)(?:\s+pts)?\s*\+\s*\$\s*(\d+(?:,\d{3})*)/i);
       if (m) {
         matches.push({
           miles: Math.round(Number(m[1]) * 1000),
@@ -240,9 +242,9 @@
     return null;
   }
 
-  function parseGeneric() {
+  function checkBlockedOrLogin() {
     const url = location.href;
-    const text = document.body?.innerText || "";
+    const text = document.body?.textContent || "";
     if (!text) return null;
 
     if (/clogin\/pages\/login|identity\.virginatlantic\.com|sso\.lifemiles\.com/i.test(url)) {
@@ -260,9 +262,13 @@
     if (/verify you are human|access denied|captcha/i.test(text) && text.length < 3000) {
       return { miles: 0, note: "Verification or block detected — click View tab" };
     }
+    return null;
+  }
 
-    // Don't guess miles via generic regex when nonstop-only is requested on an unrecognized layout
+  function parseGeneric() {
     if (wantNonstop) return null;
+    const text = document.body?.innerText || "";
+    if (!text) return null;
 
     const matches = [];
     const patterns = [
@@ -295,15 +301,25 @@
     };
   }
 
+  const hasDedicatedParser =
+    host.includes("united.com") ||
+    host.includes("aircanada.com") ||
+    host.includes("virginatlantic.com") ||
+    host.includes("alaskaair.com") ||
+    host.includes("britishairways.com");
+
   for (let attempt = 0; attempt < 15; attempt++) {
+    const blocked = checkBlockedOrLogin();
+    if (blocked) return blocked;
+
     let parsed = null;
     if (host.includes("united.com")) parsed = parseUnited();
     else if (host.includes("aircanada.com")) parsed = parseAeroplan();
     else if (host.includes("virginatlantic.com")) parsed = parseVirgin();
     else if (host.includes("alaskaair.com")) parsed = parseAlaska();
     else if (host.includes("britishairways.com")) parsed = handleBritishAirways();
+    else parsed = parseGeneric();
 
-    if (!parsed) parsed = parseGeneric();
     if (parsed) return parsed;
     await sleep(1000);
   }
