@@ -19,6 +19,14 @@ window.addEventListener("message", (event) => {
     });
   }
 
+  if (event.data.type === "PFF_RESUME_SEARCH" && event.data.target) {
+    chrome.runtime.sendMessage({
+      type: "RESUME_SEARCH",
+      tabId: event.data.tabId || null,
+      target: event.data.target,
+    });
+  }
+
   if (event.data.type === "PFF_FOCUS_TAB" && event.data.tabId) {
     chrome.runtime.sendMessage({
       type: "FOCUS_TAB",

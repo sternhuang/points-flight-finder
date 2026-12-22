@@ -317,6 +317,46 @@ function renderPrograms() {
       window.postMessage({ type: "PFF_FOCUS_TAB", tabId: Number(btn.dataset.tabId) }, "*");
     });
   });
+
+  resultsEl.querySelectorAll(".resume-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.programId;
+      const prog = programs.find((p) => p.id === id);
+      if (!prog) return;
+      const prev = quotes.get(id) || {};
+      quotes.set(id, { ...prev, needsLogin: false, status: "Resuming search..." });
+      renderPrograms();
+      window.postMessage(
+        {
+          type: "PFF_RESUME_SEARCH",
+          tabId: prev.tabId || null,
+          target: buildTargetPayload(prog, params),
+        },
+        "*"
+      );
+    });
+  });
+}
+
+function buildTargetPayload(prog, params) {
+  return {
+    programId: prog.id,
+    name: prog.name,
+    url: prog.url,
+    prefilled: Boolean(prog.prefilled),
+    search: {
+      origin: prog.origin,
+      destination: prog.destination,
+      originLabel: form.origin.value.trim(),
+      destinationLabel: form.destination.value.trim(),
+      date: params.date,
+      returnDate: params.returnDate,
+      tripType: params.tripType,
+      passengers: params.passengers,
+      cabin: params.cabin,
+      nonstop: params.nonstop,
+    },
+  };
 }
 
 function updateRowMetrics(row, miles, taxesUsd, cashPrice, ratio = 1) {
@@ -345,14 +385,26 @@ function renderProgramRow(prog, cashPrice) {
   const badges = [
     prog.prefilled ? `<span class="tag prefilled">Pre-filled URL</span>` : `<span class="tag">Manual form</span>`,
     prog.loginRequired ? `<span class="tag login">Login required</span>` : "",
+    q.needsLogin ? `<span class="tag needs-login-tag">⚠ Login needed</span>` : "",
   ].join("");
 
-  const focusBtn = q.tabId
-    ? `<button type="button" class="text-btn focus-tab-btn" data-tab-id="${q.tabId}">View tab</button>`
-    : "";
+  const actionBtns = q.needsLogin
+    ? `
+      ${
+        q.tabId
+          ? `<button type="button" class="open-btn login-action-btn focus-tab-btn" data-tab-id="${q.tabId}">Log in ↗</button>`
+          : `<a class="open-btn login-action-btn" href="${prog.url}" target="_blank" rel="noopener noreferrer">Log in ↗</a>`
+      }
+      <button type="button" class="continue-btn resume-btn" data-program-id="${esc(prog.id)}">Continue ↻</button>
+    `
+    : `
+      <a class="open-btn" href="${prog.url}" target="_blank" rel="noopener noreferrer">Search ↗</a>
+      ${q.tabId ? `<button type="button" class="text-btn focus-tab-btn" data-tab-id="${q.tabId}">View tab</button>` : ""}
+      ${q.tabId && !q.miles && extensionConnected ? `<button type="button" class="text-btn resume-btn" data-program-id="${esc(prog.id)}">Continue ↻</button>` : ""}
+    `;
 
   return `
-    <div class="program-row" data-program-id="${esc(prog.id)}" data-best-ratio="${bestRatio}">
+    <div class="program-row${q.needsLogin ? " needs-login-row" : ""}" data-program-id="${esc(prog.id)}" data-best-ratio="${bestRatio}">
       <div class="airline-badge">${esc(prog.code)}</div>
       <div>
         <div class="col-main">${esc(prog.name)} ${badges}</div>
@@ -364,12 +416,9 @@ function renderProgramRow(prog, cashPrice) {
           <input type="number" class="tax-input" data-program-id="${esc(prog.id)}" placeholder="Tax $" min="0" step="5" value="${q.taxesUsd || ""}" aria-label="${esc(prog.name)} taxes" />
         </div>
         <div class="quote-metrics">${esc(metricsText)}</div>
-        ${q.status ? `<div class="quote-status">${esc(q.status)}</div>` : ""}
+        ${q.status ? `<div class="quote-status${q.needsLogin ? " login-alert" : ""}">${esc(q.status)}</div>` : ""}
       </div>
-      <div class="row-actions">
-        <a class="open-btn" href="${prog.url}" target="_blank" rel="noopener noreferrer">Search ↗</a>
-        ${focusBtn}
-      </div>
+      <div class="row-actions">${actionBtns}</div>
     </div>`;
 }
 
@@ -380,29 +429,13 @@ function launchAllPartners() {
 
   if (extensionConnected) {
     for (const p of programs) {
-      quotes.set(p.id, { miles: 0, taxesUsd: 0, status: "Searching in background tab..." });
+      quotes.set(p.id, { miles: 0, taxesUsd: 0, needsLogin: false, status: "Searching in background tab..." });
     }
     renderPrograms();
     window.postMessage(
       {
         type: "PFF_RUN_SEARCH",
-        targets: programs.map((p) => ({
-          programId: p.id,
-          name: p.name,
-          url: p.url,
-          search: {
-            origin: p.origin,
-            destination: p.destination,
-            originLabel: form.origin.value.trim(),
-            destinationLabel: form.destination.value.trim(),
-            date: params.date,
-            returnDate: params.returnDate,
-            tripType: params.tripType,
-            passengers: params.passengers,
-            cabin: params.cabin,
-            nonstop: params.nonstop,
-          },
-        })),
+        targets: programs.map((p) => buildTargetPayload(p, params)),
       },
       "*"
     );
@@ -426,11 +459,12 @@ window.addEventListener("message", (event) => {
   }
 
   if (event.data.type === "PFF_QUOTE_RESULT") {
-    const { programId, miles, taxesUsd, status, tabId } = event.data;
+    const { programId, miles, taxesUsd, status, tabId, needsLogin } = event.data;
     const prev = quotes.get(programId) || {};
     quotes.set(programId, {
       miles: miles !== undefined ? miles : prev.miles || 0,
       taxesUsd: taxesUsd !== undefined ? taxesUsd : prev.taxesUsd || 0,
+      needsLogin: needsLogin !== undefined ? Boolean(needsLogin) : Boolean(prev.needsLogin),
       status: status || "",
       tabId: tabId || prev.tabId,
     });

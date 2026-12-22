@@ -10,13 +10,17 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 
   if (msg?.type === "RUN_SEARCH" && sourceTabId && Array.isArray(msg.targets)) {
     runBatchSearch(sourceTabId, msg.targets);
+    return;
+  }
+
+  if (msg?.type === "RESUME_SEARCH" && sourceTabId && msg.target) {
+    resumeProgramSearch(sourceTabId, msg.tabId, msg.target);
   }
 });
 
 async function runBatchSearch(sourceTabId, targets) {
   for (let i = 0; i < targets.length; i++) {
     const target = targets[i];
-    // Stagger tab creation slightly to avoid overwhelming the browser or triggering instant burst blocks
     if (i > 0) await delay(700);
     searchOneProgram(sourceTabId, target);
   }
@@ -28,43 +32,88 @@ async function searchOneProgram(sourceTabId, target) {
     sendQuote(sourceTabId, {
       programId: target.programId,
       tabId: tab.id,
+      needsLogin: false,
       status: "Loading airline page...",
     });
 
     await waitForTabComplete(tab.id, 25000);
-
-    await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: (t) => {
-        window.__PFF_TARGET = t;
-      },
-      args: [target],
-    });
-
-    const [{ result } = {}] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      files: ["scraper.js"],
-    });
-
-    if (result?.miles) {
-      sendQuote(sourceTabId, {
-        programId: target.programId,
-        tabId: tab.id,
-        miles: result.miles,
-        taxesUsd: result.taxesUsd ?? 0,
-        status: result.note || "Found via tab (verify before transferring)",
-      });
-    } else {
-      sendQuote(sourceTabId, {
-        programId: target.programId,
-        tabId: tab.id,
-        status: result?.note || "Opened tab — log in or check results manually",
-      });
-    }
+    await scrapeTab(sourceTabId, tab.id, target);
   } catch (err) {
     sendQuote(sourceTabId, {
       programId: target.programId,
+      needsLogin: false,
       status: `Could not read tab (${err?.message || "blocked"})`,
+    });
+  }
+}
+
+async function resumeProgramSearch(sourceTabId, existingTabId, target) {
+  try {
+    let tab = null;
+    if (existingTabId) {
+      tab = await chrome.tabs.get(existingTabId).catch(() => null);
+    }
+
+    if (!tab) {
+      await searchOneProgram(sourceTabId, target);
+      return;
+    }
+
+    sendQuote(sourceTabId, {
+      programId: target.programId,
+      tabId: tab.id,
+      needsLogin: false,
+      status: "Resuming search...",
+    });
+
+    // For pre-filled URL airlines, reload the exact pre-filled search URL in the now-logged-in tab
+    // unless it is already sitting on the target search results path.
+    if (target.prefilled) {
+      await chrome.tabs.update(tab.id, { url: target.url, active: false });
+      await waitForTabComplete(tab.id, 25000);
+    }
+
+    await scrapeTab(sourceTabId, tab.id, target);
+  } catch (err) {
+    sendQuote(sourceTabId, {
+      programId: target.programId,
+      needsLogin: false,
+      status: `Could not resume tab (${err?.message || "closed"})`,
+    });
+  }
+}
+
+async function scrapeTab(sourceTabId, tabId, target) {
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    func: (t) => {
+      window.__PFF_TARGET = t;
+    },
+    args: [target],
+  });
+
+  const [{ result } = {}] = await chrome.scripting.executeScript({
+    target: { tabId },
+    files: ["scraper.js"],
+  });
+
+  if (result?.miles) {
+    sendQuote(sourceTabId, {
+      programId: target.programId,
+      tabId,
+      miles: result.miles,
+      taxesUsd: result.taxesUsd ?? 0,
+      needsLogin: false,
+      status: result.note || "Found via tab (verify before transferring)",
+    });
+  } else {
+    sendQuote(sourceTabId, {
+      programId: target.programId,
+      tabId,
+      miles: 0,
+      taxesUsd: 0,
+      needsLogin: Boolean(result?.needsLogin),
+      status: result?.note || "Opened tab — check results manually",
     });
   }
 }

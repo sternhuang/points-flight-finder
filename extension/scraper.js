@@ -218,10 +218,12 @@
     };
   }
 
-  function formatBaDate(iso) {
+  function formatBaDate(iso, el) {
     if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+    // Native <input type="date"> requires YYYY-MM-DD; text date inputs on BA US expect MM/DD/YYYY
+    if (el?.type === "date") return iso;
     const [y, m, d] = iso.split("-");
-    return `${m}/${d}/${y.slice(-2)}`;
+    return `${m}/${d}/${y}`;
   }
 
   function handleBritishAirways() {
@@ -253,25 +255,31 @@
       depEl.dataset.pffFilled = "1";
       const setVal = (el, val) => {
         if (!el || !val) return;
-        el.value = val;
+        const proto = Object.getPrototypeOf(el);
+        const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+        if (setter) setter.call(el, val);
+        else el.value = val;
         el.dispatchEvent(new Event("input", { bubbles: true }));
         el.dispatchEvent(new Event("change", { bubbles: true }));
+        el.dispatchEvent(new Event("blur", { bubbles: true }));
       };
 
       setVal(depEl, search.originLabel || search.origin);
       setVal(destEl, search.destinationLabel || search.destination);
-      setVal(document.querySelector("#departDatePlaceholder"), formatBaDate(search.date));
+      const depDateEl = document.querySelector("#departDatePlaceholder") || document.querySelector('input[name*="depart" i][type="date"]');
+      const retDateEl = document.querySelector("#returnDatePlaceholder") || document.querySelector('input[name*="return" i][type="date"]');
+      setVal(depDateEl, formatBaDate(search.date, depDateEl));
       const oneWayEl = document.querySelector("#oneWay");
       if (oneWayEl && search.tripType === "oneway" && !oneWayEl.checked) {
         oneWayEl.click();
       } else {
-        setVal(document.querySelector("#returnDatePlaceholder"), formatBaDate(search.returnDate));
+        setVal(retDateEl, formatBaDate(search.returnDate, retDateEl));
       }
       const cabinMap = { Economy: "M", Business: "C" };
       setVal(document.querySelector("#cabin"), cabinMap[search.cabin] || "M");
       setVal(document.querySelector("#ad"), String(search.passengers || 1));
 
-      return { miles: 0, note: "BA form pre-filled — click View tab & press Get flights" };
+      return { miles: 0, note: "BA form pre-filled — click View tab, Get flights, then Continue" };
     }
 
     return null;
@@ -282,20 +290,30 @@
     const text = document.body?.textContent || "";
     if (!text) return null;
 
-    if (/clogin\/pages\/login|identity\.virginatlantic\.com|sso\.lifemiles\.com/i.test(url)) {
-      return { miles: 0, note: "Login required — click View tab to sign in" };
+    if (
+      /clogin\/pages\/login|identity\.virginatlantic\.com|sso\.lifemiles\.com|\/login\b|\/signin\b|oauth|\/account\/login/i.test(
+        url
+      )
+    ) {
+      return { miles: 0, needsLogin: true, note: "Login required — sign in, then click Continue" };
     }
     if (/must be signed-in to see flight results with miles/i.test(text)) {
-      return { miles: 0, note: "United MileagePlus login required — click View tab" };
+      return { miles: 0, needsLogin: true, note: "United MileagePlus login required — sign in, then click Continue" };
     }
     if (host.includes("singaporeair") && /miles balance is insufficient|redemption ineligible/i.test(text)) {
       return { miles: 0, note: "KrisFlyer blocks award searches with 0 miles balance" };
     }
     if (host.includes("airfrance") && /\/search\/flights\//.test(url) && !/\b(?:miles|flying blue)\b/i.test(text)) {
-      return { miles: 0, note: "Air France fell back to cash — sign into Flying Blue in tab" };
+      return { miles: 0, needsLogin: true, note: "Air France fell back to cash — sign into Flying Blue, then click Continue" };
     }
     if (/verify you are human|access denied|captcha/i.test(text) && text.length < 3000) {
       return { miles: 0, note: "Verification or block detected — click View tab" };
+    }
+    // Detect visible password login screen blocking the page (e.g. BA/Qatar/Cathay/Turkish/JAL auth gates)
+    const passwordInput = document.querySelector('input[type="password"]');
+    const isVisiblePw = passwordInput && passwordInput.offsetParent !== null;
+    if (isVisiblePw && /log ?in|sign ?in|member|password|membership number|avios|privilege club/i.test(text.slice(0, 4000))) {
+      return { miles: 0, needsLogin: true, note: "Login required — sign in, then click Continue" };
     }
     return null;
   }
