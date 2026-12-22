@@ -105,7 +105,7 @@ export const AIRLINE_PROGRAMS = [
     name: "United MileagePlus",
     alliance: "Star Alliance",
     prefilled: true,
-    loginRequired: false,
+    loginRequired: true,
     transfers: {
       chase: { ratio: 1, time: "Instant" },
       bilt: { ratio: 1, time: "Instant" },
@@ -137,7 +137,7 @@ export const AIRLINE_PROGRAMS = [
     name: "Air Canada Aeroplan",
     alliance: "Star Alliance",
     prefilled: true,
-    loginRequired: false,
+    loginRequired: true,
     transfers: {
       chase: { ratio: 1, time: "Instant" },
       capitalone: { ratio: 1, time: "Instant" },
@@ -197,24 +197,27 @@ export const AIRLINE_PROGRAMS = [
     name: "Virgin Atlantic Flying Club",
     alliance: "SkyTeam",
     prefilled: true,
-    loginRequired: false,
+    loginRequired: true,
     transfers: {
       chase: { ratio: 1, time: "Instant" },
       capitalone: { ratio: 1, time: "Instant" },
       bilt: { ratio: 1, time: "Instant" },
     },
     buildUrl: ({ origin, destination, date, returnDate, tripType, passengers, cabin, nonstop }) => {
-      const p = new URLSearchParams({
-        origin,
-        destination,
-        departureDate: date,
-        adults: String(passengers),
-        awardSearch: "true",
-        cabin: cabin === "Business" ? "UPPER" : "ECONOMY",
-      });
-      if (tripType === "roundtrip" && returnDate) p.set("returnDate", returnDate);
-      if (nonstop) p.set("nonstop", "true");
-      return `https://www.virginatlantic.com/flight-search/search-results?${p}`;
+      const p = new URLSearchParams();
+      p.append("awardSearch", "true");
+      p.append("origin", origin);
+      p.append("destination", destination);
+      p.append("departing", date);
+      if (tripType === "roundtrip" && returnDate) {
+        p.append("origin", destination);
+        p.append("destination", origin);
+        p.append("departing", returnDate);
+      }
+      p.append("passengers", `a${passengers}t0c0i0`);
+      if (cabin === "Business") p.append("cabin", "UPPER");
+      if (nonstop) p.append("nonstop", "true");
+      return `https://www.virginatlantic.com/en-US/flights/search/slice?${p}`;
     },
   },
   {
@@ -284,6 +287,6 @@ export const AIRLINE_PROGRAMS = [
       chase: { ratio: 1, time: "1-2 days" },
       capitalone: { ratio: 1, time: "1-2 days" },
     },
-    buildUrl: () => "https://www.singaporeair.com/en_UK/plan-and-book/your-booking/searchflight/",
+    buildUrl: () => "https://www.singaporeair.com/en_UK/us/home/",
   },
 ];

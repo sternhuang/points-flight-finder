@@ -319,6 +319,18 @@ function launchAllPartners() {
           programId: p.id,
           name: p.name,
           url: p.url,
+          search: {
+            origin: p.origin,
+            destination: p.destination,
+            originLabel: form.origin.value.trim(),
+            destinationLabel: form.destination.value.trim(),
+            date: params.date,
+            returnDate: params.returnDate,
+            tripType: params.tripType,
+            passengers: params.passengers,
+            cabin: params.cabin,
+            nonstop: params.nonstop,
+          },
         })),
       },
       "*"

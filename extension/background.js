@@ -33,6 +33,14 @@ async function searchOneProgram(sourceTabId, target) {
 
     await waitForTabComplete(tab.id, 25000);
 
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: (t) => {
+        window.__PFF_TARGET = t;
+      },
+      args: [target],
+    });
+
     const [{ result } = {}] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       files: ["scraper.js"],

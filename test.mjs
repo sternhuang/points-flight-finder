@@ -120,3 +120,28 @@ test("datepicker helpers format dates, build month grid, and compute trip span",
   assert.equal(jan2027.title, "January 2027");
   assert.equal(jan2027.cells.filter(Boolean).length, 31);
 });
+
+test("uses verified Virgin Atlantic slice URL, Singapore homepage URL, and accurate login flags", () => {
+  const all = buildProgramLinks({
+    origin: "JFK",
+    destination: "LHR",
+    date: "2027-01-15",
+    returnDate: "2027-01-22",
+    tripType: "roundtrip",
+    passengers: 2,
+    cards: ["chase", "capitalone", "bilt"],
+  });
+
+  const virgin = all.find((p) => p.id === "virgin");
+  assert.match(virgin.url, /\/en-US\/flights\/search\/slice\?/);
+  assert.match(virgin.url, /passengers=a2t0c0i0/);
+  assert.equal(virgin.loginRequired, true);
+
+  const sq = all.find((p) => p.id === "krisflyer");
+  assert.equal(sq.url, "https://www.singaporeair.com/en_UK/us/home/");
+
+  const alaska = all.find((p) => p.id === "alaska");
+  assert.equal(alaska.loginRequired, false);
+  assert.equal(all.find((p) => p.id === "united").loginRequired, true);
+  assert.equal(all.find((p) => p.id === "aeroplan").loginRequired, true);
+});
