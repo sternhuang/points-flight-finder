@@ -119,7 +119,7 @@ export function buildProgramLinks(
         .map(([cardId, transfer]) => ({
           ...CARD_PROGRAMS[cardId],
           ratio: transfer.ratio,
-          ratioLabel: `1:${transfer.ratio}`,
+          ratioLabel: transfer.ratioLabel || `1:${transfer.ratio}`,
           time: transfer.time,
         }));
 

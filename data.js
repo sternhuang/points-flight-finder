@@ -289,4 +289,125 @@ export const AIRLINE_PROGRAMS = [
     },
     buildUrl: () => "https://www.singaporeair.com/en_UK/us/home/",
   },
+  {
+    id: "cathay",
+    code: "CX",
+    name: "Cathay Pacific Asia Miles",
+    alliance: "oneworld",
+    prefilled: false,
+    loginRequired: true,
+    transfers: {
+      capitalone: { ratio: 1, time: "1-2 days" },
+      bilt: { ratio: 1, time: "Instant" },
+    },
+    buildUrl: () => "https://www.cathaypacific.com/cx/en_US/book-a-trip/redeem-flights/redeem-flight-tickets.html",
+  },
+  {
+    id: "qatar",
+    code: "QR",
+    name: "Qatar Airways Privilege Club",
+    alliance: "oneworld",
+    prefilled: false,
+    loginRequired: true,
+    transfers: {
+      capitalone: { ratio: 1, time: "Instant" },
+      bilt: { ratio: 1, time: "Instant" },
+    },
+    buildUrl: () => "https://www.qatarairways.com/en-us/Privilege-Club/redeem-avios.html",
+  },
+  {
+    id: "iberia",
+    code: "IB",
+    name: "Iberia Plus (Avios)",
+    alliance: "oneworld",
+    prefilled: false,
+    loginRequired: true,
+    transfers: {
+      chase: { ratio: 1, time: "Instant" },
+      bilt: { ratio: 1, time: "Instant" },
+    },
+    buildUrl: () => "https://www.iberia.com/us/avios/",
+  },
+  {
+    id: "turkish",
+    code: "TK",
+    name: "Turkish Miles&Smiles",
+    alliance: "Star Alliance",
+    prefilled: false,
+    loginRequired: true,
+    transfers: {
+      capitalone: { ratio: 1, time: "1-2 days" },
+      bilt: { ratio: 1, time: "Instant" },
+    },
+    buildUrl: () => "https://www.turkishairlines.com/en-us/miles-and-smiles/awards/",
+  },
+  {
+    id: "jal",
+    code: "JL",
+    name: "Japan Airlines Mileage Bank",
+    alliance: "oneworld",
+    prefilled: false,
+    loginRequired: true,
+    transfers: {
+      bilt: { ratio: 1, time: "Instant" },
+      capitalone: { ratio: 0.75, ratioLabel: "2:1.5", time: "1-2 days" },
+    },
+    buildUrl: () => "https://www.jal.co.jp/jp/en/jalmile/use/jal/inter/",
+  },
+  {
+    id: "jetblue",
+    code: "B6",
+    name: "JetBlue TrueBlue",
+    alliance: "None",
+    prefilled: true,
+    loginRequired: false,
+    transfers: {
+      chase: { ratio: 1, time: "Instant" },
+      bilt: { ratio: 1, time: "Instant" },
+      capitalone: { ratio: 0.6, ratioLabel: "5:3", time: "Instant" },
+    },
+    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers, nonstop }) => {
+      const p = new URLSearchParams({
+        from: origin,
+        to: destination,
+        depart: date,
+        isMultiCity: "false",
+        noOfRoute: tripType === "roundtrip" ? "2" : "1",
+        lang: "en",
+        adults: String(passengers),
+        children: "0",
+        infants: "0",
+        sharedMarket: "false",
+        roundTripFaresFlag: tripType === "roundtrip" ? "true" : "false",
+        usePoints: "true",
+      });
+      if (tripType === "roundtrip" && returnDate) p.set("return", returnDate);
+      if (nonstop) p.set("directOnly", "true");
+      return `https://www.jetblue.com/booking/flights?${p}`;
+    },
+  },
+  {
+    id: "southwest",
+    code: "WN",
+    name: "Southwest Rapid Rewards",
+    alliance: "None",
+    prefilled: true,
+    loginRequired: false,
+    transfers: {
+      chase: { ratio: 1, time: "Instant" },
+      bilt: { ratio: 1, time: "Instant" },
+    },
+    buildUrl: ({ origin, destination, date, returnDate, tripType, passengers }) => {
+      const p = new URLSearchParams({
+        originationAirportCode: origin,
+        destinationAirportCode: destination,
+        departureDate: date,
+        adultPassengersCount: String(passengers),
+        tripType: tripType === "roundtrip" ? "roundtrip" : "oneway",
+        fareType: "POINTS",
+      });
+      if (tripType === "roundtrip" && returnDate) p.set("returnDate", returnDate);
+      return `https://www.southwest.com/air/booking/select-depart.html?${p}`;
+    },
+  },
 ];

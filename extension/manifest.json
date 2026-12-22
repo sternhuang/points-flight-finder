@@ -12,7 +12,14 @@
     "https://www.airfrance.us/*",
     "https://www.britishairways.com/*",
     "https://www.lifemiles.com/*",
-    "https://www.singaporeair.com/*"
+    "https://www.singaporeair.com/*",
+    "https://www.cathaypacific.com/*",
+    "https://www.qatarairways.com/*",
+    "https://www.iberia.com/*",
+    "https://www.turkishairlines.com/*",
+    "https://www.jal.co.jp/*",
+    "https://www.jetblue.com/*",
+    "https://www.southwest.com/*"
   ],
   "background": {
     "service_worker": "background.js"

@@ -145,3 +145,35 @@ test("uses verified Virgin Atlantic slice URL, Singapore homepage URL, and accur
   assert.equal(all.find((p) => p.id === "united").loginRequired, true);
   assert.equal(all.find((p) => p.id === "aeroplan").loginRequired, true);
 });
+
+test("supports Tier 1 partners, JetBlue/Southwest pre-filled URLs, and non-1:1 transfer ratios", () => {
+  const capOne = buildProgramLinks({
+    origin: "JFK",
+    destination: "NRT",
+    date: "2027-02-10",
+    tripType: "oneway",
+    cards: ["capitalone"],
+  });
+
+  const cathay = capOne.find((p) => p.id === "cathay");
+  assert.ok(cathay);
+  const jal = capOne.find((p) => p.id === "jal");
+  assert.equal(jal.matchingCards[0].ratioLabel, "2:1.5");
+  assert.equal(calculateQuoteMetrics({ miles: 60000, ratio: 0.75 }).pointsRequired, 80000);
+
+  const jetblue = capOne.find((p) => p.id === "jetblue");
+  assert.equal(jetblue.matchingCards[0].ratioLabel, "5:3");
+  assert.match(jetblue.url, /usePoints=true/);
+  assert.equal(calculateQuoteMetrics({ miles: 12000, ratio: 0.6 }).pointsRequired, 20000);
+
+  const chase = buildProgramLinks({
+    origin: "JFK",
+    destination: "DEN",
+    date: "2027-02-10",
+    tripType: "oneway",
+    cards: ["chase"],
+  });
+  const sw = chase.find((p) => p.id === "southwest");
+  assert.ok(sw);
+  assert.match(sw.url, /fareType=POINTS/);
+});

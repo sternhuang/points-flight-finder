@@ -236,9 +236,10 @@ function renderPrograms() {
       const row = input.closest(".program-row");
       const miles = Number(row.querySelector(".miles-input").value) || 0;
       const taxesUsd = Number(row.querySelector(".tax-input").value) || 0;
+      const ratio = Number(row.dataset.bestRatio) || 1;
       const prev = quotes.get(id) || {};
       quotes.set(id, { ...prev, miles, taxesUsd, status: miles ? "Entered" : "" });
-      updateRowMetrics(row, miles, taxesUsd, Number(cashPriceEl.value) || 0);
+      updateRowMetrics(row, miles, taxesUsd, Number(cashPriceEl.value) || 0, ratio);
     });
   });
 
@@ -249,9 +250,9 @@ function renderPrograms() {
   });
 }
 
-function updateRowMetrics(row, miles, taxesUsd, cashPrice) {
+function updateRowMetrics(row, miles, taxesUsd, cashPrice, ratio = 1) {
   const metricsEl = row.querySelector(".quote-metrics");
-  const m = calculateQuoteMetrics({ miles, taxesUsd, cashPriceUsd: cashPrice });
+  const m = calculateQuoteMetrics({ miles, taxesUsd, cashPriceUsd: cashPrice, ratio });
   if (!m.pointsRequired) {
     metricsEl.textContent = "";
     return;
@@ -262,7 +263,8 @@ function updateRowMetrics(row, miles, taxesUsd, cashPrice) {
 
 function renderProgramRow(prog, cashPrice) {
   const q = quotes.get(prog.id) || {};
-  const m = calculateQuoteMetrics({ miles: q.miles, taxesUsd: q.taxesUsd, cashPriceUsd: cashPrice });
+  const bestRatio = Math.max(...prog.matchingCards.map((c) => c.ratio));
+  const m = calculateQuoteMetrics({ miles: q.miles, taxesUsd: q.taxesUsd, cashPriceUsd: cashPrice, ratio: bestRatio });
   const metricsText = m.pointsRequired
     ? `${m.pointsRequired.toLocaleString()} pts + $${m.taxesUsd.toLocaleString()}${m.centsPerPoint !== null ? ` · ${m.centsPerPoint}¢/pt` : ""}`
     : "";
@@ -281,7 +283,7 @@ function renderProgramRow(prog, cashPrice) {
     : "";
 
   return `
-    <div class="program-row" data-program-id="${esc(prog.id)}">
+    <div class="program-row" data-program-id="${esc(prog.id)}" data-best-ratio="${bestRatio}">
       <div class="airline-badge">${esc(prog.code)}</div>
       <div>
         <div class="col-main">${esc(prog.name)} ${badges}</div>
